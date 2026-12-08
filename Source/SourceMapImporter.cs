@@ -124,6 +124,7 @@ public static class SourceMapImporter
                 thing.Destroy(DestroyMode.Vanish);
         }
 
+        var importedPawnNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var original in source.listerThings.AllThings.ToList())
         {
             if (original == null || original.Destroyed || !original.Spawned)
@@ -138,7 +139,7 @@ public static class SourceMapImporter
 
             if (original is Pawn sourcePawn)
             {
-                TrySpawnPawn(sourcePawn, target);
+                TrySpawnPawn(sourcePawn, target, importedPawnNames);
                 continue;
             }
 
@@ -218,11 +219,22 @@ public static class SourceMapImporter
         }
     }
 
-    private static void TrySpawnPawn(Pawn original, Map target)
+    private static void TrySpawnPawn(Pawn original, Map target, HashSet<string> importedPawnNames)
     {
         try
         {
             if (original.kindDef == null)
+                return;
+
+            // Never import two source pawns with the same full name. This rule
+            // is intentionally unconditional and has no user-facing toggle.
+            var sourceName = original.Name?.ToStringFull;
+            if (!string.IsNullOrEmpty(sourceName) && !importedPawnNames.Add(sourceName))
+                return;
+
+            if (!string.IsNullOrEmpty(sourceName) &&
+                target.mapPawns.AllPawnsSpawned.Any(pawn =>
+                    string.Equals(pawn.Name?.ToStringFull, sourceName, StringComparison.OrdinalIgnoreCase)))
                 return;
 
             // Pawns are regenerated from their kind rather than copied as raw
