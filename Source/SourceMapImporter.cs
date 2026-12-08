@@ -178,7 +178,8 @@ public static class SourceMapImporter
         // Rebuild only supported user-defined zones. Built-in area masks and
         // mod-specific zone types are deliberately left alone rather than
         // constructing unknown types with potentially invalid dependencies.
-        foreach (var zone in target.zoneManager.AllZones.OfType<Zone_Growing>().ToList())
+        foreach (var zone in target.zoneManager.AllZones
+                     .Where(zone => zone is Zone_Growing || zone is Zone_Stockpile).ToList())
             zone.Delete();
 
         foreach (var sourceZone in source.zoneManager.AllZones.OfType<Zone_Growing>())
@@ -186,16 +187,44 @@ public static class SourceMapImporter
             var copiedZone = new Zone_Growing(target.zoneManager);
             copiedZone.SetPlantDefToGrow(sourceZone.PlantDefToGrow);
             copiedZone.allowSow = sourceZone.allowSow;
+            copiedZone.allowCut = sourceZone.allowCut;
             copiedZone.RenamableLabel = sourceZone.RenamableLabel;
+            copiedZone.color = sourceZone.color;
+            copiedZone.Hidden = sourceZone.Hidden;
 
             foreach (var cell in sourceZone.Cells)
             {
-                if (cell.InBounds(target))
+                if (cell.InBounds(target) && target.zoneManager.ZoneAt(cell) == null)
                     copiedZone.AddCell(cell);
             }
 
             if (copiedZone.Cells.Any())
                 target.zoneManager.RegisterZone(copiedZone);
+        }
+
+        // Stockpile zones need a target-owned StorageSettings instance. CopyFrom
+        // preserves the priority and complete allowed-thing filter without
+        // retaining references to the source zone.
+        foreach (var sourceZone in source.zoneManager.AllZones.OfType<Zone_Stockpile>())
+        {
+            var copiedZone = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, target.zoneManager)
+            {
+                RenamableLabel = sourceZone.RenamableLabel,
+                color = sourceZone.color,
+                Hidden = sourceZone.Hidden
+            };
+
+            foreach (var cell in sourceZone.Cells)
+            {
+                if (cell.InBounds(target) && target.zoneManager.ZoneAt(cell) == null)
+                    copiedZone.AddCell(cell);
+            }
+
+            if (!copiedZone.Cells.Any())
+                continue;
+
+            target.zoneManager.RegisterZone(copiedZone);
+            copiedZone.settings.CopyFrom(sourceZone.settings);
         }
 
         // Area_Allowed is a user-editable area whose cells can be safely
