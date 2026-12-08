@@ -490,6 +490,7 @@ public static class SourceMapImporter
             if (original.RaceProps.IsMechanoid)
                 CopyMechanoidState(original, pawn);
             CopyPawnHealth(original, pawn);
+            CopyPawnNeeds(original, pawn);
 
             if (sourceCorpse != null)
             {
@@ -799,6 +800,29 @@ public static class SourceMapImporter
             catch (Exception exception)
             {
                 Log.Warning($"[SaveMapImport] Could not copy animal training {trainable}: {exception.Message}");
+            }
+        }
+    }
+
+    private static void CopyPawnNeeds(Pawn source, Pawn target)
+    {
+        if (source.needs?.AllNeeds == null || target.needs == null)
+            return;
+
+        foreach (var sourceNeed in source.needs.AllNeeds)
+        {
+            if (sourceNeed?.def == null)
+                continue;
+
+            try
+            {
+                var targetNeed = target.needs.TryGetNeed(sourceNeed.def);
+                if (targetNeed != null)
+                    targetNeed.CurLevel = sourceNeed.CurLevel;
+            }
+            catch (Exception exception)
+            {
+                Log.Warning($"[SaveMapImport] Could not copy need {sourceNeed.def} for {source}: {exception.Message}");
             }
         }
     }
