@@ -1543,17 +1543,30 @@ public static class SourceMapImporter
                 if (copiedHediff == null)
                     continue;
 
-                // RimWorld's CopyFrom contract transfers base state (age,
-                // source metadata and severity) and, for HediffWithComps,
-                // delegates to matching HediffComp.CopyFrom implementations.
-                // This preserves supported tending, permanence and disease
-                // progression data without reusing the source Pawn reference.
-                copiedHediff.CopyFrom(sourceHediff);
+                var existingMatches = target.health.hediffSet.hediffs
+                    .Where(hediff => hediff.def == sourceHediff.def && hediff.Part == targetPart)
+                    .ToList();
 
-                // CopyFrom does not remap body-part references. Keep the part
-                // resolved against the newly generated pawn.
-                copiedHediff.Part = targetPart;
+                // AddHediff runs PostAdd callbacks and may merge the new
+                // object with an existing hediff. It also resets ageTicks, so
+                // CopyFrom must be applied to the object that actually remains
+                // in the target HediffSet, after AddHediff has completed.
                 target.health.AddHediff(copiedHediff, targetPart);
+
+                var actualHediff = target.health.hediffSet.hediffs
+                    .FirstOrDefault(hediff => ReferenceEquals(hediff, copiedHediff))
+                    ?? existingMatches.FirstOrDefault(hediff =>
+                        target.health.hediffSet.hediffs.Contains(hediff));
+
+                if (actualHediff == null)
+                    continue;
+
+                // This transfers age, source metadata, severity and matching
+                // HediffComp state without retaining the source Pawn reference.
+                // The mapped BodyPartRecord is already owned by the new Pawn.
+                actualHediff.CopyFrom(sourceHediff);
+                actualHediff.Part = targetPart;
+                target.health.hediffSet.DirtyCache();
             }
             catch (Exception exception)
             {

@@ -55,3 +55,5 @@
 - `MinifiedThing`을 맵/컨테이너/폰 장비에서 복사할 때는 wrapper만 생성하지 않는다. `InnerThing`도 ThingDef와 재료 기준으로 새 인스턴스를 만들고 기본 내구도/품질/진영/위치/회전 및 지원되는 vanilla comp 상태를 적용한 뒤, `MinifiedThing.InnerThing` setter로 소유권을 연결한다.
 
 - 맵 Thing의 `CompAssignableToPawn` 지정 폰은 전체 폰 복사 후 `AssignedPawnsForReading`을 새 Pawn 사전으로 매핑하고 `CanAssignTo`/`TryAssignPawn`으로 복원한다. 생체 인식 아이템의 `CompBiocodable.CodedPawn`도 새 Pawn 참조로 다시 CodeFor한다. 폰 자신의 장비/의복/인벤토리에 있는 자기 생체 인식 아이템은 폰을 복사하는 시점에 직접 재코드한다.
+
+- Hediff는 `HediffSet.AddDirect`가 ageTicks를 0으로 초기화하고 PostAdd 콜백을 수행하므로, `AddHediff` 이후 target HediffSet에 실제로 추가되거나 병합된 Hediff 인스턴스에 `CopyFrom`을 호출한다. 적용 후 `HediffSet.DirtyCache()`로 건강/능력 캐시를 갱신한다.
