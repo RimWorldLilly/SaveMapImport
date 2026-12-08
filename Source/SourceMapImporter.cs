@@ -390,10 +390,10 @@ public static class SourceMapImporter
 
             if (copy.def.CanHaveFaction && original.Faction != null)
             {
-                var faction = Find.FactionManager.AllFactionsListForReading.Contains(original.Faction)
-                    ? original.Faction
-                    : null;
-                copy.SetFactionDirect(faction);
+                // Source faction objects belong to the old save. Resolve them
+                // to the current world's faction instance rather than dropping
+                // the ownership/faction data merely because the references differ.
+                copy.SetFactionDirect(ResolveFaction(original.Faction));
             }
 
             var qualitySource = original.TryGetComp<CompQuality>();
