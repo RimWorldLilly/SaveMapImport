@@ -184,9 +184,10 @@ public static class SourceMapImporter
                 var under = source.terrainGrid.UnderTerrainAt(cell);
                 var top = source.terrainGrid.TopTerrainAt(cell);
 
-                // Remove generated foundations when the source cell has none.
-                // SetTerrain cannot clear foundationGrid by itself.
-                if (foundation == null && target.terrainGrid.FoundationAt(cell) != null)
+                // Remove any generated foundation first. SetTerrain updates
+                // the visible top terrain while a foundation remains active,
+                // which can produce incorrect terrain-change side effects.
+                if (target.terrainGrid.FoundationAt(cell) != null)
                     target.terrainGrid.RemoveFoundation(cell, false);
 
                 if (top != null)
