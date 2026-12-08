@@ -190,8 +190,9 @@ public sealed class ImportWindow : Window
 
         SaveMapImportMod.Settings.selectedSavePath = selectedPath;
         SaveMapImportMod.Settings.selectedMapIndex = selectedMapIndex;
+        SaveMapImportMod.Settings.pendingImport = true;
         SaveMapImportMod.Settings.Write();
-        Messages.Message("세이브와 지도 선택을 저장했습니다. 현재 빌드는 원본 지도 크기 적용까지 지원합니다.",
+        Messages.Message("세이브와 지도 선택을 저장했습니다. 다음 새 정착지 생성에 한 번 적용됩니다.",
             MessageTypeDefOf.PositiveEvent, false);
         Close();
     }

@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Xml;
+using RimWorld;
+using RimWorld.Planet;
+using Verse;
+
+namespace Lilly.SaveMapImport;
+
+/// <summary>
+/// Loads one map node from an existing save through RimWorld's own Scribe/Map
+/// serialization path, then transfers supported map data to the newly generated map.
+/// The source save is opened read-only; no source file is ever rewritten.
+/// </summary>
+public static class SourceMapImporter
+{
+    public static bool TryImport(Map target, SaveGameMapInfo mapInfo, SaveMapImportSettings settings)
+    {
+        if (target == null || mapInfo == null || settings == null)
+            return false;
+
+        Map source = null;
+        var enteredGame = false;
+        var enteredMaps = false;
+
+        try
+        {
+            Scribe.loader.InitLoading(settings.selectedSavePath);
+
+            if (!Scribe.EnterNode("game"))
+                throw new InvalidOperationException("Save has no game node.");
+            enteredGame = true;
+
+            if (!Scribe.EnterNode("maps"))
+                throw new InvalidOperationException("Save has no maps node.");
+            enteredMaps = true;
+
+            Scribe_Deep.Look(ref source, mapInfo.Index.ToString());
+            if (source == null)
+                throw new InvalidOperationException("Could not deserialize the selected map.");
+
+            Scribe.ExitNode();
+            enteredMaps = false;
+            Scribe.ExitNode();
+            enteredGame = false;
+            Scribe.loader.FinalizeLoading();
+
+            // A source MapInfo points to the source world's MapParent. The map
+            // being generated belongs to the current world, so rebind its parent.
+            source.info.parent = target.info.parent;
+            source.FinalizeLoading();
+
+            TransferTerrainAndRoofs(source, target, settings);
+            TransferThings(source, target, settings);
+
+            Log.Message($"[SaveMapImport] Imported map {mapInfo.Index} ({source.Size.x}x{source.Size.z}) into {target}.");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            if (Scribe.mode != LoadSaveMode.Inactive)
+                Scribe.ForceStop();
+
+            Log.Error($"[SaveMapImport] Map import failed; generated map will be retained. {exception}");
+            return false;
+        }
+        finally
+        {
+            if (source != null)
+            {
+                try { source.Dispose(); }
+                catch (Exception exception) { Log.Warning($"[SaveMapImport] Source map cleanup failed: {exception.Message}"); }
+            }
+        }
+    }
+
+    private static void TransferTerrainAndRoofs(Map source, Map target, SaveMapImportSettings settings)
+    {
+        if (settings.terrain == MapImportAction.Import)
+        {
+            foreach (var cell in target.AllCells)
+            {
+                if (!cell.InBounds(source))
+                    continue;
+
+                var foundation = source.terrainGrid.FoundationAt(cell);
+                var under = source.terrainGrid.UnderTerrainAt(cell);
+                var top = source.terrainGrid.TopTerrainAt(cell);
+
+                if (foundation != null)
+                    target.terrainGrid.SetFoundation(cell, foundation);
+                else if (top != null)
+                    target.terrainGrid.SetTerrain(cell, top);
+
+                if (under != null)
+                    target.terrainGrid.SetUnderTerrain(cell, under);
+            }
+        }
+
+        if (settings.roofs == MapImportAction.Import)
+        {
+            foreach (var cell in target.AllCells)
+            {
+                if (cell.InBounds(source))
+                    target.roofGrid.SetRoof(cell, source.roofGrid.RoofAt(cell));
+            }
+        }
+        else if (settings.roofs == MapImportAction.Remove)
+        {
+            foreach (var cell in target.AllCells)
+                target.roofGrid.SetRoof(cell, null);
+        }
+    }
+
+    private static void TransferThings(Map source, Map target, SaveMapImportSettings settings)
+    {
+        var existing = target.listerThings.AllThings.ToList();
+        foreach (var thing in existing)
+        {
+            var action = ActionFor(thing, settings);
+            if (action == MapImportAction.Import || action == MapImportAction.Remove)
+                thing.Destroy(DestroyMode.Vanish);
+        }
+
+        foreach (var original in source.listerThings.AllThings.ToList())
+        {
+            if (original == null || original.Destroyed || !original.Spawned)
+                continue;
+
+            var action = ActionFor(original, settings);
+            if (action != MapImportAction.Import)
+                continue;
+
+            if (!original.Position.InBounds(target))
+                continue;
+
+            if (original is Pawn sourcePawn)
+            {
+                TrySpawnPawn(sourcePawn, target);
+                continue;
+            }
+
+            if (original is Corpse)
+            {
+                // Corpses retain references to their original pawn graph. Copying
+                // them independently would create invalid references in this world.
+                continue;
+            }
+
+            if (original is Building building)
+            {
+                TrySpawnThing(building, target, true);
+                continue;
+            }
+
+            TrySpawnThing(original, target, false);
+        }
+    }
+
+    private static MapImportAction ActionFor(Thing thing, SaveMapImportSettings settings)
+    {
+        if (thing is Corpse)
+            return settings.corpses;
+        if (thing is Filth)
+            return settings.filth;
+        if (thing is Pawn pawn)
+        {
+            if (pawn.RaceProps.IsMechanoid)
+                return settings.mechanoids;
+            if (pawn.RaceProps.Animal)
+                return settings.animals;
+            return settings.pawns;
+        }
+        if (thing.def.category == ThingCategory.Plant)
+            return settings.plants;
+        if (thing is Building)
+            return settings.structures;
+        if (thing.def.category == ThingCategory.Item)
+            return settings.items;
+        return MapImportAction.KeepDefault;
+    }
+
+    private static void TrySpawnThing(Thing original, Map target, bool building)
+    {
+        try
+        {
+            var copy = ThingMaker.MakeThing(original.def, original.Stuff);
+            if (copy == null)
+                return;
+
+            if (copy.def.stackLimit > 1)
+                copy.stackCount = Math.Min(original.stackCount, copy.def.stackLimit);
+
+            copy.HitPoints = Math.Min(original.HitPoints, copy.MaxHitPoints);
+            if (copy.def.CanHaveFaction && original.Faction != null)
+            {
+                var faction = Find.FactionManager.AllFactionsListForReading.Contains(original.Faction)
+                    ? original.Faction
+                    : null;
+                copy.SetFactionDirect(faction);
+            }
+
+            var qualitySource = original.TryGetComp<CompQuality>();
+            var qualityTarget = copy.TryGetComp<CompQuality>();
+            if (qualitySource != null && qualityTarget != null)
+                qualityTarget.SetQuality(qualitySource.Quality, ArtGenerationContext.Colony);
+
+            if (building)
+                GenSpawn.SpawnBuildingAsPossible((Building)copy, target, false);
+            else
+                GenSpawn.Spawn(copy, original.Position, target, original.Rotation, WipeMode.Vanish);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Skipped {original}: {exception.Message}");
+        }
+    }
+
+    private static void TrySpawnPawn(Pawn original, Map target)
+    {
+        try
+        {
+            if (original.kindDef == null)
+                return;
+
+            // Pawns are regenerated from their kind rather than copied as raw
+            // objects: their references, IDs and world ownership are not portable.
+            var faction = original.Faction != null &&
+                          Find.FactionManager.AllFactionsListForReading.Contains(original.Faction)
+                ? original.Faction
+                : (original.RaceProps.Animal || original.RaceProps.IsMechanoid ? null : Faction.OfPlayer);
+
+            var pawn = PawnGenerator.GeneratePawn(original.kindDef, faction);
+            if (pawn == null)
+                return;
+
+            var cell = CellFinder.RandomClosewalkCellNear(original.Position, target, 5,
+                c => c.Standable(target) && !c.Fogged(target));
+            if (!cell.IsValid)
+                cell = CellFinder.RandomSpawnCellForPawnNear(original.Position, target);
+
+            GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Skipped pawn {original}: {exception.Message}");
+        }
+    }
+}

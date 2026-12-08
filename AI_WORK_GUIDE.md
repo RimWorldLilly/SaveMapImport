@@ -22,8 +22,11 @@
 - `ImportWindow.cs`: 3열 선택 UI와 항목별 옵션 UI.
 - `SaveMapImportSettings.cs`: 선택된 세이브/지도 및 옵션을 ModSettings에 저장.
 - `Patches.cs`: 시작 지점 선택 화면 버튼과 플레이어 정착지 생성 시 원본 지도 크기 적용.
-- **아직 구현되지 않음:** 원본 지도 XML을 실제 게임 Map 인스턴스에 안전하게 복원하는 단계, 지형/지붕/구조물/식물/동물/폰/메카노이드/아이템/시체/오염물/구역 데이터의 선택적 이식, 중복 폰 ID/팩션/월드 참조 재연결, 메인 정착지 자동 판별.
-- 현재 "선택 저장"은 선택값 저장과 지도 크기 적용만 수행한다. 전체 지도 데이터 이식이 완료된 것으로 표현하지 않는다.
+- `SourceMapImporter.cs`: Scribe를 통해 선택한 세이브의 Map 노드를 읽고, 지형/지붕 및 Thing 카테고리별 이식을 시도한다.
+- `Patches.cs`: 첫 플레이어 정착지 생성 시 1회 이식을 수행하고 성공 후 pendingImport를 해제한다.
+- 폰은 PawnKindDef 기반 재생성 방식이며 원본 폰 전체 상태 복제는 아니다. 시체와 구역/영역, 모드별 컴포넌트의 완전한 보존은 미완성.
+- 실패하면 원본 세이브를 변경하지 않고 새로 생성된 기본 지도를 유지한다.
+- 인게임 테스트 및 빌드는 아직 수행하지 않았다.
 
 ## 구현 시 핵심 주의점
 - RimWorld 1.7 게임 소스: https://github.com/RimWorldLilly/RimWorldLib/tree/main/Assembly-CSharp

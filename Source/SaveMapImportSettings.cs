@@ -13,6 +13,7 @@ public sealed class SaveMapImportSettings : ModSettings
 {
     public string selectedSavePath = "";
     public int selectedMapIndex;
+    public bool pendingImport;
 
     public MapImportAction terrain = MapImportAction.Import;
     public MapImportAction roofs = MapImportAction.Import;
@@ -31,6 +32,7 @@ public sealed class SaveMapImportSettings : ModSettings
         base.ExposeData();
         Scribe_Values.Look(ref selectedSavePath, "selectedSavePath", "");
         Scribe_Values.Look(ref selectedMapIndex, "selectedMapIndex", 0);
+        Scribe_Values.Look(ref pendingImport, "pendingImport", false);
         Scribe_Values.Look(ref terrain, "terrain", MapImportAction.Import);
         Scribe_Values.Look(ref roofs, "roofs", MapImportAction.Import);
         Scribe_Values.Look(ref structures, "structures", MapImportAction.Import);
