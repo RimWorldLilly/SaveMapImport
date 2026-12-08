@@ -616,8 +616,20 @@ public static class SourceMapImporter
             CopyPawnAge(original, pawn);
 
             var sourcePosition = sourceCorpse?.Position ?? original.Position;
-            var cell = CellFinder.RandomClosewalkCellNear(sourcePosition, target, 5,
-                c => c.Standable(target) && !c.Fogged(target));
+            var cell = sourcePosition;
+            var positionOccupiedByPawn = cell.InBounds(target) &&
+                target.mapPawns.AllPawnsSpawned.Any(existingPawn => existingPawn.Position == cell);
+
+            // Preserve exact source coordinates whenever the cell can host a
+            // pawn. Only search nearby when the location is blocked/out of bounds.
+            if (!cell.InBounds(target) || !cell.Standable(target) || positionOccupiedByPawn)
+            {
+                cell = CellFinder.RandomClosewalkCellNear(sourcePosition, target, 5,
+                    candidate => candidate.Standable(target) && !candidate.Fogged(target) &&
+                                 !target.mapPawns.AllPawnsSpawned.Any(existingPawn =>
+                                     existingPawn.Position == candidate));
+            }
+
             if (!cell.IsValid)
                 cell = CellFinder.RandomSpawnCellForPawnNear(sourcePosition, target);
 
