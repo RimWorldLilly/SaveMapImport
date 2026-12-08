@@ -615,12 +615,15 @@ public static class SourceMapImporter
                 continue;
             }
 
-            // Dead pawns are represented by Corpse holders and need RimWorld's
-            // death/ejection lifecycle. Do not replace them with an invalid
-            // ThingMaker-created corpse inside a casket.
-            if (sourceThing is Corpse)
+            if (sourceThing is Corpse sourceCorpse)
             {
-                Log.Warning($"[SaveMapImport] Skipped corpse stored inside casket {source}: corpse-holder transfer is not supported yet.");
+                if (sourceCorpse.InnerPawn != null)
+                {
+                    var copiedPawn = TryCopyHeldPawn(sourceCorpse.InnerPawn, targetMap,
+                        targetContents, importedPawnNames, sourceCorpse);
+                    if (copiedPawn != null)
+                        importedPawns[sourceCorpse.InnerPawn] = copiedPawn;
+                }
                 continue;
             }
 
@@ -641,7 +644,7 @@ public static class SourceMapImporter
     }
 
     private static Pawn TryCopyHeldPawn(Pawn source, Map targetMap, ThingOwner targetContents,
-        HashSet<string> importedPawnNames)
+        HashSet<string> importedPawnNames, Corpse sourceCorpse = null)
     {
         Pawn pawn = null;
         try
@@ -687,12 +690,45 @@ public static class SourceMapImporter
             CopyPawnHealth(source, pawn);
             CopyPawnNeeds(source, pawn);
 
+            if (sourceCorpse != null)
+            {
+                // Pawn.Kill handles held pawns by replacing the pawn in its
+                // ThingOwner with a correctly linked Corpse. This preserves
+                // the grave/casket container relationship without fabricating
+                // a Corpse object manually.
+                if (!pawn.Dead)
+                    pawn.Kill(null, null);
+
+                var copiedCorpse = pawn.Corpse;
+                if (copiedCorpse == null)
+                {
+                    Log.Warning($"[SaveMapImport] Could not recreate stored corpse for {source}.");
+                    if (pawn.holdingOwner == targetContents)
+                        targetContents.Remove(pawn);
+                    if (!pawn.Destroyed)
+                        pawn.Destroy(DestroyMode.Vanish);
+                    return null;
+                }
+
+                copiedCorpse.Rotation = sourceCorpse.Rotation;
+                copiedCorpse.HitPoints = Math.Min(sourceCorpse.HitPoints, copiedCorpse.MaxHitPoints);
+                copiedCorpse.Age = sourceCorpse.Age;
+
+                var sourceRot = sourceCorpse.GetComp<CompRottable>();
+                var copiedRot = copiedCorpse.GetComp<CompRottable>();
+                if (sourceRot != null && copiedRot != null)
+                {
+                    copiedRot.RotProgress = sourceRot.RotProgress;
+                    copiedRot.disabled = sourceRot.disabled;
+                }
+            }
+
             return pawn;
         }
         catch (Exception exception)
         {
             Log.Warning($"[SaveMapImport] Could not copy casket occupant {source}: {exception.Message}");
-            if (pawn != null && !pawn.Destroyed)
+            if (pawn != null && !pawn.Destroyed && pawn.Corpse == null)
             {
                 if (pawn.holdingOwner == targetContents)
                     targetContents.Remove(pawn);
