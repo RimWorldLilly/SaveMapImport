@@ -170,6 +170,11 @@ public static class SourceMapImporter
     {
         if (settings.terrain == MapImportAction.Import)
         {
+            var underGridField = FindPrivateField(typeof(TerrainGrid), "underGrid");
+            var targetUnderGrid = underGridField?.GetValue(target.terrainGrid) as TerrainDef[];
+            if (targetUnderGrid == null)
+                Log.Warning("[SaveMapImport] Could not access TerrainGrid underGrid; empty source under-terrain cells cannot be cleared.");
+
             foreach (var cell in target.AllCells)
             {
                 if (!cell.InBounds(source))
@@ -179,13 +184,56 @@ public static class SourceMapImporter
                 var under = source.terrainGrid.UnderTerrainAt(cell);
                 var top = source.terrainGrid.TopTerrainAt(cell);
 
-                if (foundation != null)
-                    target.terrainGrid.SetFoundation(cell, foundation);
-                else if (top != null)
+                // Remove generated foundations when the source cell has none.
+                // SetTerrain cannot clear foundationGrid by itself.
+                if (foundation == null && target.terrainGrid.FoundationAt(cell) != null)
+                    target.terrainGrid.RemoveFoundation(cell, false);
+
+                if (top != null)
                     target.terrainGrid.SetTerrain(cell, top);
 
-                if (under != null)
+                // SetUnderTerrain dereferences its argument, so it cannot clear
+                // a non-null generated under layer. Mirror its bookkeeping when
+                // assigning null directly to the serialized grid.
+                var cellIndex = target.cellIndices.CellToIndex(cell);
+                var currentUnder = target.terrainGrid.UnderTerrainAt(cell);
+                if (targetUnderGrid != null)
+                {
+                    if (currentUnder?.glowRadius > 0f)
+                        target.glowGrid.DeregisterTerrain(cell);
+
+                    targetUnderGrid[cellIndex] = under;
+
+                    if (under?.glowRadius > 0f)
+                        target.glowGrid.RegisterTerrain(cell);
+
+                    target.events.Notify_TerrainChanged(cell);
+                }
+                else if (under != null)
+                {
                     target.terrainGrid.SetUnderTerrain(cell, under);
+                }
+
+                // A foundation cannot coexist with an under-terrain layer.
+                if (foundation != null)
+                {
+                    if (under != null)
+                    {
+                        Log.Warning($"[SaveMapImport] Source cell {cell} has both foundation and under-terrain; foundation takes precedence.");
+                        if (targetUnderGrid != null)
+                        {
+                            var current = targetUnderGrid[cellIndex];
+                            if (current?.glowRadius > 0f)
+                                target.glowGrid.DeregisterTerrain(cell);
+                            targetUnderGrid[cellIndex] = null;
+                            target.events.Notify_TerrainChanged(cell);
+                        }
+                    }
+
+                    target.terrainGrid.SetFoundation(cell, foundation);
+                }
+
+                target.terrainGrid.SetTerrainColor(cell, source.terrainGrid.ColorAt(cell));
             }
         }
 
