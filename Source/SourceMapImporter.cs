@@ -848,6 +848,10 @@ public static class SourceMapImporter
         if (source.Name != null)
             target.Name = source.Name;
 
+        // PawnGenerator may choose a different random gender for the same kind.
+        // Preserve the source pawn's actual gender, including for animals.
+        target.gender = source.gender;
+
         if (source.story == null || target.story == null)
             return;
 
