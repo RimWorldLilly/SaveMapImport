@@ -35,7 +35,7 @@
 
 ## 주요 파일
 - `Source/SaveMapImport.csproj`
-- `Source/SaveMapImportMod.cs`
+- `Source/Mod.cs`
 - `Source/SaveMapImportSettings.cs`
 - `Source/SaveGameMapReader.cs`
 - `Source/ImportWindow.cs`

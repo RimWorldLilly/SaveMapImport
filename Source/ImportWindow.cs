@@ -120,17 +120,18 @@ public sealed class ImportWindow : Window
             ref optionScroll, view);
 
         var y = 0f;
-        DrawActionRow(view.width, ref y, "지형", ref SaveMapImportMod.Settings.terrain);
-        DrawActionRow(view.width, ref y, "지붕 (자연/인공)", ref SaveMapImportMod.Settings.roofs);
-        DrawActionRow(view.width, ref y, "구조물", ref SaveMapImportMod.Settings.structures);
-        DrawActionRow(view.width, ref y, "식물 (재배/야생)", ref SaveMapImportMod.Settings.plants);
-        DrawActionRow(view.width, ref y, "동물 (가축/야생)", ref SaveMapImportMod.Settings.animals);
-        DrawActionRow(view.width, ref y, "폰", ref SaveMapImportMod.Settings.pawns);
-        DrawActionRow(view.width, ref y, "메카노이드", ref SaveMapImportMod.Settings.mechanoids);
-        DrawActionRow(view.width, ref y, "아이템", ref SaveMapImportMod.Settings.items);
-        DrawActionRow(view.width, ref y, "시체", ref SaveMapImportMod.Settings.corpses);
-        DrawActionRow(view.width, ref y, "오염물", ref SaveMapImportMod.Settings.filth);
-        DrawActionRow(view.width, ref y, "구역 및 영역", ref SaveMapImportMod.Settings.areas);
+        var settings = SaveMapImportMod.Settings;
+        DrawActionRow(view.width, ref y, "지형", () => settings.terrain, value => settings.terrain = value);
+        DrawActionRow(view.width, ref y, "지붕 (자연/인공)", () => settings.roofs, value => settings.roofs = value);
+        DrawActionRow(view.width, ref y, "구조물", () => settings.structures, value => settings.structures = value);
+        DrawActionRow(view.width, ref y, "식물 (재배/야생)", () => settings.plants, value => settings.plants = value);
+        DrawActionRow(view.width, ref y, "동물 (가축/야생)", () => settings.animals, value => settings.animals = value);
+        DrawActionRow(view.width, ref y, "폰", () => settings.pawns, value => settings.pawns = value);
+        DrawActionRow(view.width, ref y, "메카노이드", () => settings.mechanoids, value => settings.mechanoids = value);
+        DrawActionRow(view.width, ref y, "아이템", () => settings.items, value => settings.items = value);
+        DrawActionRow(view.width, ref y, "시체", () => settings.corpses, value => settings.corpses = value);
+        DrawActionRow(view.width, ref y, "오염물", () => settings.filth, value => settings.filth = value);
+        DrawActionRow(view.width, ref y, "구역 및 영역", () => settings.areas, value => settings.areas = value);
 
         y += 12f;
         Widgets.Label(new Rect(4f, y, view.width - 8f, 28f), "☑ 중복 폰 제외 (항상 적용, 변경 불가)");
@@ -140,17 +141,18 @@ public sealed class ImportWindow : Window
         Widgets.EndScrollView();
     }
 
-    private static void DrawActionRow(float width, ref float y, string label, ref MapImportAction action)
+    private static void DrawActionRow(float width, ref float y, string label,
+        Func<MapImportAction> getAction, Action<MapImportAction> setAction)
     {
         Widgets.Label(new Rect(4f, y + 4f, width * 0.48f, 28f), label);
         var button = new Rect(width * 0.5f, y, width * 0.47f, 30f);
-        if (Widgets.ButtonText(button, ActionLabel(action)))
+        if (Widgets.ButtonText(button, ActionLabel(getAction())))
         {
             var options = new List<FloatMenuOption>
             {
-                new("가져오기", () => action = MapImportAction.Import),
-                new("기본 유지", () => action = MapImportAction.KeepDefault),
-                new("제거", () => action = MapImportAction.Remove)
+                new("가져오기", () => setAction(MapImportAction.Import)),
+                new("기본 유지", () => setAction(MapImportAction.KeepDefault)),
+                new("제거", () => setAction(MapImportAction.Remove))
             };
             Find.WindowStack.Add(new FloatMenu(options));
         }
