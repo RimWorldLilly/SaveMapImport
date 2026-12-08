@@ -18,7 +18,7 @@
 - 기본값: 지형/지붕/구조물/식물/동물/폰/메카노이드/아이템/구역 및 영역=가져오기, 시체/오염물=기본 유지.
 
 ## 현재 구현 상태 (초기 구현 커밋)
-- `SaveGameMapReader.cs`: `.rws` XML에서 `game/maps/li` 목록, 지도 타일/크기 및 `MapInfo.parent` 참조를 읽어 플레이어 정착지 지도를 식별한다.
+- `SaveGameMapReader.cs`: `.rws` XML에서 `game/maps/li` 목록과 `mapInfo/size`를 읽고, `mapInfo/parent`가 가리키는 월드 오브젝트에서 타일 및 정착지 진영을 읽어 플레이어 정착지 지도를 식별한다.
 - `ImportWindow.cs`: 3열 선택 UI와 항목별 옵션 UI.
 - `SaveMapImportSettings.cs`: 선택된 세이브/지도 및 옵션을 ModSettings에 저장.
 - `Patches.cs`: 시작 지점 선택 화면 버튼과 플레이어 정착지 생성 시 원본 지도 크기 적용.

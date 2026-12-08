@@ -66,10 +66,12 @@ public static class SaveGameMapReader
                 if (mapNode.NodeType != XmlNodeType.Element)
                     continue;
 
-                var info = mapNode.SelectSingleNode("info");
-                var tileText = info?.SelectSingleNode("tile")?.InnerText ?? "-1";
-                var sizeText = info?.SelectSingleNode("size")?.InnerText ??
+                // Map.ExposeData serializes MapInfo under "mapInfo", and
+                // MapInfo.ExposeData stores the IntVec3 dimensions as "size".
+                var parentLoadId = mapNode.SelectSingleNode("mapInfo/parent")?.InnerText;
+                var sizeText = mapNode.SelectSingleNode("mapInfo/size")?.InnerText ??
                                mapNode.SelectSingleNode("size")?.InnerText ?? "";
+                var tileText = ReadParentTile(worldObjectsNode, parentLoadId);
 
                 var dimensions = IntegerPattern.Matches(sizeText)
                     .Cast<Match>()
@@ -136,6 +138,25 @@ public static class SaveGameMapReader
         }
 
         return null;
+    }
+
+    private static string ReadParentTile(XmlNode worldObjectsNode, string parentLoadId)
+    {
+        if (worldObjectsNode == null || string.IsNullOrEmpty(parentLoadId) ||
+            !parentLoadId.StartsWith("WorldObject_", StringComparison.Ordinal))
+            return "-1";
+
+        var numericId = parentLoadId.Substring("WorldObject_".Length);
+        var parentNode = worldObjectsNode.ChildNodes
+            .Cast<XmlNode>()
+            .FirstOrDefault(node =>
+                node.NodeType == XmlNodeType.Element &&
+                string.Equals(node.SelectSingleNode("ID")?.InnerText,
+                    numericId, StringComparison.Ordinal));
+
+        var tileText = parentNode?.SelectSingleNode("tile")?.InnerText;
+        return int.TryParse(tileText, NumberStyles.Integer,
+            CultureInfo.InvariantCulture, out _) ? tileText : "-1";
     }
 
     private static (bool IsSettlement, bool IsPlayerSettlement) ReadSettlementFlags(
