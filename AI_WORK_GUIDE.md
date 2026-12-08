@@ -22,7 +22,7 @@
 - `ImportWindow.cs`: 3열 선택 UI와 항목별 옵션 UI.
 - `SaveMapImportSettings.cs`: 선택된 세이브/지도 및 옵션을 ModSettings에 저장.
 - `Patches.cs`: 시작 지점 선택 화면 버튼과 플레이어 정착지 생성 시 원본 지도 크기 적용.
-- `SourceMapImporter.cs`: 원본 `game/world/factionManager/allFactions`의 진영 객체를 먼저 로드해 Scribe 교차 참조를 등록한 다음, `game/maps`의 실제 `<li>` 노드를 인덱스로 선택해 `ScribeExtractor.SaveableFromNode<Map>`로 로드하고, 지형/지붕/Thing 카테고리/식물 성장도와 나이/성장 구역/사용자 지정 허용 구역 이식을 시도한다. 구조물 생성 전 원본 위치와 회전을 Thing에 설정해야 `SpawnBuildingAsPossible`가 올바른 좌표를 기준으로 검사하므로 이 설정을 유지한다. Thing 소속 진영은 `ResolveFaction`으로 현재 월드의 진영 인스턴스에 매핑한다. 폰 재생성 시 생성 폰의 기본 장비/의복/인벤토리를 먼저 제거한 뒤 원본의 이름/나이/외형(머리/체형/색상/백스토리)/일반 특성/스킬/욕구 현재 수치/장착 무기/의복/인벤토리를 복사한다. 기본 Hediff 정의/부위/심각도 복사까지 지원한다. 가져온 폰 사이의 직접 관계는 새 폰 객체 참조로 다시 연결하며, 지도 내에서 함께 이식되지 않은 관계 대상은 생략한다. 동물 훈련은 항목별 학습 상태/진행 단계/훈련 대기 설정 복사를 지원한다. 저장 구역은 셀/이름/색상/숨김/우선순위/허용 품목 필터를 복사한다. 저장 건물도 저장 설정 우선순위와 허용 품목 필터를 복사한다. 메카노이드는 에너지 잔량, 셧다운 플래그 및 휴면/활성/비활성 상태를 복사한다. 포로/노예는 진영 참조를 현재 월드 진영으로 다시 매핑한 뒤 GuestStatus, 저항도·의지·상호작용 설정을 복사한다. 진영 매핑은 동일 Def+이름을 우선하며, Def만 같은 후보는 1개일 때만 사용한다. 매핑 불가/모호한 인간형 폰을 Faction.OfPlayer로 대체하면 안 된다. 유전자는 Xenotype 및 Endogene/Xenogene 구성을 Def 기반으로 재생성하고 유전자 기반 특성을 복원한다. 유전자별 타이머·사용자 지정 컴포넌트, 메카니터·충전기 참조 및 Hediff 전용 컴포넌트 세부 상태는 미구현.
+- `SourceMapImporter.cs`: 원본 `game/world/factionManager/allFactions`의 진영 객체와 선택 지도의 `mapInfo/parent`가 가리키는 `game/world/worldObjects/worldObjects/li` 월드 오브젝트를 먼저 로드해 Scribe 교차 참조를 등록한 다음, `game/maps`의 실제 `<li>` 노드를 인덱스로 선택해 `ScribeExtractor.SaveableFromNode<Map>`로 로드하고, 지형/지붕/Thing 카테고리/식물 성장도와 나이/성장 구역/사용자 지정 허용 구역 이식을 시도한다. 구조물 생성 전 원본 위치와 회전을 Thing에 설정해야 `SpawnBuildingAsPossible`가 올바른 좌표를 기준으로 검사하므로 이 설정을 유지한다. Thing 소속 진영은 `ResolveFaction`으로 현재 월드의 진영 인스턴스에 매핑한다. 폰 재생성 시 생성 폰의 기본 장비/의복/인벤토리를 먼저 제거한 뒤 원본의 이름/나이/외형(머리/체형/색상/백스토리)/일반 특성/스킬/욕구 현재 수치/장착 무기/의복/인벤토리를 복사한다. 기본 Hediff 정의/부위/심각도 복사까지 지원한다. 가져온 폰 사이의 직접 관계는 새 폰 객체 참조로 다시 연결하며, 지도 내에서 함께 이식되지 않은 관계 대상은 생략한다. 동물 훈련은 항목별 학습 상태/진행 단계/훈련 대기 설정 복사를 지원한다. 저장 구역은 셀/이름/색상/숨김/우선순위/허용 품목 필터를 복사한다. 저장 건물도 저장 설정 우선순위와 허용 품목 필터를 복사한다. 메카노이드는 에너지 잔량, 셧다운 플래그 및 휴면/활성/비활성 상태를 복사한다. 포로/노예는 진영 참조를 현재 월드 진영으로 다시 매핑한 뒤 GuestStatus, 저항도·의지·상호작용 설정을 복사한다. 진영 매핑은 동일 Def+이름을 우선하며, Def만 같은 후보는 1개일 때만 사용한다. 매핑 불가/모호한 인간형 폰을 Faction.OfPlayer로 대체하면 안 된다. 유전자는 Xenotype 및 Endogene/Xenogene 구성을 Def 기반으로 재생성하고 유전자 기반 특성을 복원한다. 유전자별 타이머·사용자 지정 컴포넌트, 메카니터·충전기 참조 및 Hediff 전용 컴포넌트 세부 상태는 미구현.
 - `Patches.cs`: 첫 플레이어 정착지 생성 시 1회 이식을 수행하고 성공 후 pendingImport를 해제한다.
 - 중복 폰은 이름 기준으로 항상 제외한다. 폰은 PawnKindDef 기반 재생성 방식이며 원본 폰 전체 상태 복제는 아니다. 시체는 InnerPawn을 재생성해 RimWorld Kill 경로로 Corpse를 생성하고 나이/RotProgress를 복사한다. 모드별 구역/영역/컴포넌트 전체 보존은 미완성.
 - 실패하면 원본 세이브를 변경하지 않고 새로 생성된 기본 지도를 유지한다.
@@ -32,7 +32,7 @@
 - RimWorld 1.7 게임 소스: https://github.com/RimWorldLilly/RimWorldLib/tree/main/Assembly-CSharp
 - `ScribeLoader.InitLoading(path)`는 파일을 XML로 읽어 `Scribe.mode=LoadingVars`로 진입한다. 전체 세이브의 `maps/li` 노드를 독립적으로 로드하려면 Map의 ExposeData, CrossRef, PostLoadInit 및 Game/World 참조 의존성을 분석해야 한다.
 - 다른 저장소 SaveMaps의 blueprint 로더는 별도 Blueprint 스키마를 읽는 것이므로 일반 `.rws` map node에 그대로 적용하면 안 된다.
-- 원본 세이브는 읽기 전용으로 다루며 절대 덮어쓰지 않는다.
+- 원본 세이브는 읽기 전용으로 다루며 절대 덮어쓰지 않는다. 원본 MapParent는 Scribe 참조 해석용이며, 로드 후 반드시 대상 MapParent로 다시 연결한다.
 - 지도 크기 외의 데이터 이식은 테스트 전 완료로 주장하지 않는다.
 - 맵 생성 실패 또는 원본 파일 오류 시 기본 생성으로 안전하게 복귀하도록 설계한다.
 

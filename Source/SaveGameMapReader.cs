@@ -18,6 +18,7 @@ public sealed class SaveGameMapInfo
     public int Height;
     public bool IsSettlement;
     public bool IsPlayerSettlement;
+    public string ParentLoadId;
 }
 
 public static class SaveGameMapReader
@@ -98,6 +99,7 @@ public static class SaveGameMapReader
                     Height = dimensions[2],
                     IsSettlement = isSettlement,
                     IsPlayerSettlement = isPlayerSettlement,
+                    ParentLoadId = mapNode.SelectSingleNode("mapInfo/parent")?.InnerText,
                     Label = $"{kindLabel}  |  타일 {tile}  |  {dimensions[0]} × {dimensions[2]}"
                 });
                 index++;

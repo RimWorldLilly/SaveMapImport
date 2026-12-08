@@ -25,6 +25,7 @@ public static class SourceMapImporter
         // Keep source faction instances alive until Scribe resolves references
         // from the selected map (Pawn.Faction, guest host, etc.).
         var sourceFactions = new List<Faction>();
+        WorldObject sourceMapParent = null;
         var enteredGame = false;
         var enteredMaps = false;
 
@@ -53,6 +54,32 @@ public static class SourceMapImporter
                     if (sourceFaction != null)
                         sourceFactions.Add(sourceFaction);
                 }
+            }
+
+            // MapInfo.parent is a Scribe reference to a MapParent world object.
+            // Load only the selected source parent into this cross-reference
+            // session before deserializing the map so that reference can resolve.
+            if (!string.IsNullOrEmpty(mapInfo.ParentLoadId) &&
+                mapInfo.ParentLoadId.StartsWith("WorldObject_", StringComparison.Ordinal))
+            {
+                var sourceWorldObjectsNode = Scribe.loader.curXmlParent["world"]?
+                    ["worldObjects"]?["worldObjects"];
+                var sourceWorldObjectId = mapInfo.ParentLoadId.Substring("WorldObject_".Length);
+                var sourceParentNode = sourceWorldObjectsNode?.ChildNodes
+                    .Cast<XmlNode>()
+                    .FirstOrDefault(node =>
+                        node.NodeType == XmlNodeType.Element &&
+                        string.Equals(node.SelectSingleNode("ID")?.InnerText,
+                            sourceWorldObjectId, StringComparison.Ordinal));
+
+                if (sourceParentNode != null)
+                {
+                    sourceMapParent = ScribeExtractor.SaveableFromNode<WorldObject>(
+                        sourceParentNode, Array.Empty<object>());
+                }
+
+                if (sourceMapParent == null)
+                    Log.Warning($"[SaveMapImport] Could not load source MapParent '{mapInfo.ParentLoadId}'.");
             }
 
             if (!Scribe.EnterNode("maps"))
@@ -86,8 +113,9 @@ public static class SourceMapImporter
             if (sourceFactions.Count == 0)
                 Log.Warning("[SaveMapImport] No source factions were loaded; pawn faction references may be unavailable.");
 
-            // A source MapInfo points to the source world's MapParent. The map
-            // being generated belongs to the current world, so rebind its parent.
+            // The imported map belongs to this new settlement, never to the
+            // source save world object. After Scribe resolves the source reference,
+            // point the imported map at the generated target MapParent.
             source.info.parent = target.info.parent;
             source.FinalizeLoading();
 
