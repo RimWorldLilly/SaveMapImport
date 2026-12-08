@@ -54,6 +54,7 @@ public static class SourceMapImporter
 
             TransferTerrainAndRoofs(source, target, settings);
             TransferThings(source, target, settings);
+            TransferZonesAndAreas(source, target, settings);
 
             Log.Message($"[SaveMapImport] Imported map {mapInfo.Index} ({source.Size.x}x{source.Size.z}) into {target}.");
             return true;
@@ -160,6 +161,70 @@ public static class SourceMapImporter
         }
     }
 
+    private static void TransferZonesAndAreas(Map source, Map target, SaveMapImportSettings settings)
+    {
+        if (settings.areas == MapImportAction.KeepDefault)
+            return;
+
+        if (settings.areas == MapImportAction.Remove)
+        {
+            foreach (var zone in target.zoneManager.AllZones.ToList())
+                zone.Delete();
+            foreach (var area in target.areaManager.AllAreas.OfType<Area_Allowed>().ToList())
+                area.Delete();
+            return;
+        }
+
+        // Rebuild only supported user-defined zones. Built-in area masks and
+        // mod-specific zone types are deliberately left alone rather than
+        // constructing unknown types with potentially invalid dependencies.
+        foreach (var zone in target.zoneManager.AllZones.OfType<Zone_Growing>().ToList())
+            zone.Delete();
+
+        foreach (var sourceZone in source.zoneManager.AllZones.OfType<Zone_Growing>())
+        {
+            var copiedZone = new Zone_Growing(target.zoneManager);
+            copiedZone.SetPlantDefToGrow(sourceZone.PlantDefToGrow);
+            copiedZone.allowSow = sourceZone.allowSow;
+            copiedZone.RenamableLabel = sourceZone.RenamableLabel;
+
+            foreach (var cell in sourceZone.Cells)
+            {
+                if (cell.InBounds(target))
+                    copiedZone.AddCell(cell);
+            }
+
+            if (copiedZone.Cells.Any())
+                target.zoneManager.RegisterZone(copiedZone);
+        }
+
+        // Area_Allowed is a user-editable area whose cells can be safely
+        // remapped to the target map. Built-in areas are map-specific and are
+        // not replaced.
+        foreach (var area in target.areaManager.AllAreas.OfType<Area_Allowed>().ToList())
+            area.Delete();
+
+        var setAreaCell = typeof(Area).GetMethod("Set",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (setAreaCell == null)
+            throw new MissingMethodException(typeof(Area).FullName, "Set");
+
+        foreach (var sourceArea in source.areaManager.AllAreas.OfType<Area_Allowed>())
+        {
+            if (!target.areaManager.TryMakeNewAllowed(out var copiedArea))
+                break;
+
+            copiedArea.RenamableLabel = sourceArea.RenamableLabel;
+            foreach (var cell in target.AllCells)
+            {
+                if (!cell.InBounds(source) || !sourceArea[cell])
+                    continue;
+
+                setAreaCell.Invoke(copiedArea, new object[] { cell, true });
+            }
+        }
+    }
+
     private static MapImportAction ActionFor(Thing thing, SaveMapImportSettings settings)
     {
         if (thing is Corpse)
@@ -248,6 +313,8 @@ public static class SourceMapImporter
             if (pawn == null)
                 return;
 
+            CopySkills(original, pawn);
+
             var cell = CellFinder.RandomClosewalkCellNear(original.Position, target, 5,
                 c => c.Standable(target) && !c.Fogged(target));
             if (!cell.IsValid)
@@ -258,6 +325,23 @@ public static class SourceMapImporter
         catch (Exception exception)
         {
             Log.Warning($"[SaveMapImport] Skipped pawn {original}: {exception.Message}");
+        }
+    }
+
+    private static void CopySkills(Pawn source, Pawn target)
+    {
+        if (source.skills == null || target.skills == null)
+            return;
+
+        foreach (var sourceSkill in source.skills.skills)
+        {
+            var targetSkill = target.skills.GetSkill(sourceSkill.def);
+            if (targetSkill == null)
+                continue;
+
+            targetSkill.Level = sourceSkill.Level;
+            targetSkill.passion = sourceSkill.passion;
+            targetSkill.xpSinceLastLevel = sourceSkill.xpSinceLastLevel;
         }
     }
 }
