@@ -47,3 +47,5 @@
 - `Build.bat`
 
 - `Building_Casket`의 직접 보관 컨테이너는 내부 생존 폰을 PawnKindDef 기반으로 재생성해 target casket의 ThingOwner에 추가하고, 일반 폰 상태 복원 루틴을 적용한다. 보관 시체는 새 Pawn을 컨테이너에 추가한 뒤 Pawn.Kill을 호출해 원본 Corpse의 보관 관계를 생성하고 부패 진행도를 복원한다. `CompTransporter`의 참조형 적재 폰/작업 목록은 아직 복제하지 않는다.
+
+- `ImportWindow`은 가져오기 옵션을 창 내부 draft로 편집한다. `선택 저장`에서만 ModSettings에 반영/Write하고, `취소` 또는 창 닫기는 draft를 폐기한다.

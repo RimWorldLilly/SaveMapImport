@@ -16,6 +16,7 @@ public sealed class ImportWindow : Window
     private Vector2 optionScroll;
     private string selectedPath;
     private int selectedMapIndex;
+    private readonly SaveMapImportSettings optionDraft = new();
 
     public ImportWindow()
     {
@@ -29,6 +30,7 @@ public sealed class ImportWindow : Window
 
         selectedPath = SaveMapImportMod.Settings.selectedSavePath;
         selectedMapIndex = SaveMapImportMod.Settings.selectedMapIndex;
+        CopyOptionValues(SaveMapImportMod.Settings, optionDraft);
 
         if (string.IsNullOrEmpty(selectedPath) || !File.Exists(selectedPath))
         {
@@ -123,7 +125,7 @@ public sealed class ImportWindow : Window
             ref optionScroll, view);
 
         var y = 0f;
-        var settings = SaveMapImportMod.Settings;
+        var settings = optionDraft;
         DrawActionRow(view.width, ref y, "지형", () => settings.terrain, value => settings.terrain = value);
         DrawActionRow(view.width, ref y, "지붕 (자연/인공)", () => settings.roofs, value => settings.roofs = value);
         DrawActionRow(view.width, ref y, "구조물", () => settings.structures, value => settings.structures = value);
@@ -170,6 +172,21 @@ public sealed class ImportWindow : Window
         _ => "가져오기"
     };
 
+    private static void CopyOptionValues(SaveMapImportSettings source, SaveMapImportSettings target)
+    {
+        target.terrain = source.terrain;
+        target.roofs = source.roofs;
+        target.structures = source.structures;
+        target.plants = source.plants;
+        target.animals = source.animals;
+        target.pawns = source.pawns;
+        target.mechanoids = source.mechanoids;
+        target.items = source.items;
+        target.corpses = source.corpses;
+        target.filth = source.filth;
+        target.areas = source.areas;
+    }
+
     private void ReloadMaps()
     {
         maps = SaveGameMapReader.ReadMaps(selectedPath);
@@ -195,6 +212,7 @@ public sealed class ImportWindow : Window
             return;
         }
 
+        CopyOptionValues(optionDraft, SaveMapImportMod.Settings);
         SaveMapImportMod.Settings.selectedSavePath = selectedPath;
         SaveMapImportMod.Settings.selectedMapIndex = selectedMapIndex;
         SaveMapImportMod.Settings.pendingImport = true;
