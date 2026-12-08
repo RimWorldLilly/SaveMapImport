@@ -267,6 +267,7 @@ public static class SourceMapImporter
 
         var importedPawnNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var importedPawns = new Dictionary<Pawn, Pawn>();
+        var importedThings = new Dictionary<Thing, Thing>();
         foreach (var original in source.listerThings.AllThings.ToList())
         {
             if (original == null || original.Destroyed || !original.Spawned)
@@ -301,14 +302,93 @@ public static class SourceMapImporter
 
             if (original is Building building)
             {
-                TrySpawnThing(building, target, true, settings, importedPawnNames, importedPawns);
+                TrySpawnThing(building, target, true, settings, importedPawnNames, importedPawns, importedThings);
                 continue;
             }
 
-            TrySpawnThing(original, target, false, settings, importedPawnNames, importedPawns);
+            TrySpawnThing(original, target, false, settings, importedPawnNames, importedPawns, importedThings);
         }
 
         CopyPawnRelations(importedPawns);
+        CopyAssignableThingState(importedThings, importedPawns);
+        CopyBiocodableThingState(importedThings, importedPawns);
+    }
+
+    private static void CopyAssignableThingState(Dictionary<Thing, Thing> importedThings,
+        Dictionary<Pawn, Pawn> importedPawns)
+    {
+        foreach (var pair in importedThings)
+        {
+            var sourceComp = pair.Key.TryGetComp<CompAssignableToPawn>();
+            var targetComp = pair.Value.TryGetComp<CompAssignableToPawn>();
+            if (sourceComp == null || targetComp == null)
+                continue;
+
+            foreach (var sourcePawn in sourceComp.AssignedPawnsForReading.ToList())
+            {
+                if (sourcePawn == null ||
+                    !importedPawns.TryGetValue(sourcePawn, out var targetPawn) ||
+                    targetPawn == null)
+                    continue;
+
+                try
+                {
+                    if (!targetComp.CanAssignTo(targetPawn).Accepted)
+                        continue;
+
+                    targetComp.TryAssignPawn(targetPawn);
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning($"[SaveMapImport] Could not restore assignment of {targetPawn} to {pair.Value}: {exception.Message}");
+                }
+            }
+        }
+    }
+
+    private static void CopyBiocodableThingState(Dictionary<Thing, Thing> importedThings,
+        Dictionary<Pawn, Pawn> importedPawns)
+    {
+        foreach (var pair in importedThings)
+        {
+            var sourceComp = pair.Key.TryGetComp<CompBiocodable>();
+            var targetComp = pair.Value.TryGetComp<CompBiocodable>();
+            if (sourceComp == null || targetComp == null || !sourceComp.Biocoded ||
+                sourceComp.CodedPawn == null)
+                continue;
+
+            if (!importedPawns.TryGetValue(sourceComp.CodedPawn, out var targetPawn) ||
+                targetPawn == null)
+                continue;
+
+            try
+            {
+                targetComp.CodeFor(targetPawn);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning($"[SaveMapImport] Could not remap biocode for {pair.Key}: {exception.Message}");
+            }
+        }
+    }
+
+    private static void CopySelfBiocodableState(Thing sourceThing, Thing targetThing,
+        Pawn sourcePawn, Pawn targetPawn)
+    {
+        var sourceComp = sourceThing?.TryGetComp<CompBiocodable>();
+        var targetComp = targetThing?.TryGetComp<CompBiocodable>();
+        if (sourceComp == null || targetComp == null || !sourceComp.Biocoded ||
+            sourceComp.CodedPawn != sourcePawn)
+            return;
+
+        try
+        {
+            targetComp.CodeFor(targetPawn);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not copy self-biocode for {sourceThing}: {exception.Message}");
+        }
     }
 
     private static void CopyPawnRelations(Dictionary<Pawn, Pawn> importedPawns)
@@ -496,7 +576,7 @@ public static class SourceMapImporter
         return MapImportAction.KeepDefault;
     }
 
-    private static void TrySpawnThing(Thing original, Map target, bool building, SaveMapImportSettings settings, HashSet<string> importedPawnNames, Dictionary<Pawn, Pawn> importedPawns)
+    private static void TrySpawnThing(Thing original, Map target, bool building, SaveMapImportSettings settings, HashSet<string> importedPawnNames, Dictionary<Pawn, Pawn> importedPawns), Dictionary<Thing, Thing> importedThings)
     {
         try
         {
@@ -536,6 +616,7 @@ public static class SourceMapImporter
 
             if (copy.Spawned)
             {
+                importedThings[original] = copy;
                 CopyVanillaCompState(original, copy);
                 CopySimpleThingContainerContents(original, copy, settings);
 
@@ -1514,6 +1595,7 @@ public static class SourceMapImporter
                 try
                 {
                     target.equipment.AddEquipment(copy);
+                    CopySelfBiocodableState(sourceEquipment, copy, source, target);
                     CopyVanillaCompState(sourceEquipment, copy);
                 }
                 catch (Exception exception)
@@ -1536,6 +1618,7 @@ public static class SourceMapImporter
                 try
                 {
                     target.apparel.Wear(copy, false, false);
+                    CopySelfBiocodableState(sourceApparel, copy, source, target);
                     CopyVanillaCompState(sourceApparel, copy);
                 }
                 catch (Exception exception)
@@ -1558,6 +1641,7 @@ public static class SourceMapImporter
                 try
                 {
                     target.inventory.TryAddAndUnforbid(copy);
+                    CopySelfBiocodableState(sourceItem, copy, source, target);
                     CopyVanillaCompState(sourceItem, copy);
                     if (!copy.Destroyed && !copy.Spawned &&
                         !target.inventory.innerContainer.Contains(copy))

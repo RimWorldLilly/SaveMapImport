@@ -53,3 +53,5 @@
 - 정확히 `CompThingContainer` 타입의 기본 ThingOwner 컨테이너는 내부 일반 Item을 기본 속성 복사 경로로 가져온다. 파생형(`CompGenepackContainer`, `CompRelicContainer`, `CompEggContainer`) 및 CompDryadHolder/CompEntityHolder/CompTransporter는 별도 연관 상태가 있으므로 일반 컨테이너 복제 대상에서 제외한다. 항목 옵션에 따라 대상의 유지 건물 내부 일반 Item을 지우거나 기본 유지한다.
 
 - `MinifiedThing`을 맵/컨테이너/폰 장비에서 복사할 때는 wrapper만 생성하지 않는다. `InnerThing`도 ThingDef와 재료 기준으로 새 인스턴스를 만들고 기본 내구도/품질/진영/위치/회전 및 지원되는 vanilla comp 상태를 적용한 뒤, `MinifiedThing.InnerThing` setter로 소유권을 연결한다.
+
+- 맵 Thing의 `CompAssignableToPawn` 지정 폰은 전체 폰 복사 후 `AssignedPawnsForReading`을 새 Pawn 사전으로 매핑하고 `CanAssignTo`/`TryAssignPawn`으로 복원한다. 생체 인식 아이템의 `CompBiocodable.CodedPawn`도 새 Pawn 참조로 다시 CodeFor한다. 폰 자신의 장비/의복/인벤토리에 있는 자기 생체 인식 아이템은 폰을 복사하는 시점에 직접 재코드한다.
