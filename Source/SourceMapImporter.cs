@@ -314,6 +314,7 @@ public static class SourceMapImporter
                 return;
 
             CopySkills(original, pawn);
+            CopyPawnGear(original, pawn);
 
             var cell = CellFinder.RandomClosewalkCellNear(original.Position, target, 5,
                 c => c.Standable(target) && !c.Fogged(target));
@@ -342,6 +343,102 @@ public static class SourceMapImporter
             targetSkill.Level = sourceSkill.Level;
             targetSkill.passion = sourceSkill.passion;
             targetSkill.xpSinceLastLevel = sourceSkill.xpSinceLastLevel;
+        }
+    }
+
+    private static void CopyPawnGear(Pawn source, Pawn target)
+    {
+        if (source.equipment != null && target.equipment != null)
+        {
+            foreach (var sourceEquipment in source.equipment.AllEquipmentListForReading)
+            {
+                var copy = MakeHeldThingCopy(sourceEquipment) as ThingWithComps;
+                if (copy == null)
+                    continue;
+
+                try
+                {
+                    target.equipment.AddEquipment(copy);
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning($"[SaveMapImport] Could not copy equipment {sourceEquipment}: {exception.Message}");
+                    if (!copy.Destroyed)
+                        copy.Destroy(DestroyMode.Vanish);
+                }
+            }
+        }
+
+        if (source.apparel != null && target.apparel != null)
+        {
+            foreach (var sourceApparel in source.apparel.WornApparel)
+            {
+                var copy = MakeHeldThingCopy(sourceApparel) as Apparel;
+                if (copy == null)
+                    continue;
+
+                try
+                {
+                    target.apparel.Wear(copy, false, false);
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning($"[SaveMapImport] Could not copy apparel {sourceApparel}: {exception.Message}");
+                    if (!copy.Destroyed)
+                        copy.Destroy(DestroyMode.Vanish);
+                }
+            }
+        }
+
+        if (source.inventory?.innerContainer != null && target.inventory?.innerContainer != null)
+        {
+            foreach (var sourceItem in source.inventory.innerContainer.InnerListForReading)
+            {
+                var copy = MakeHeldThingCopy(sourceItem);
+                if (copy == null)
+                    continue;
+
+                try
+                {
+                    target.inventory.TryAddAndUnforbid(copy);
+                    if (!copy.Destroyed && !copy.Spawned &&
+                        !target.inventory.innerContainer.Contains(copy))
+                        copy.Destroy(DestroyMode.Vanish);
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning($"[SaveMapImport] Could not copy inventory item {sourceItem}: {exception.Message}");
+                    if (!copy.Destroyed)
+                        copy.Destroy(DestroyMode.Vanish);
+                }
+            }
+        }
+    }
+
+    private static Thing MakeHeldThingCopy(Thing source)
+    {
+        try
+        {
+            var copy = ThingMaker.MakeThing(source.def, source.Stuff);
+            if (copy == null)
+                return null;
+
+            if (copy.def.stackLimit > 1)
+                copy.stackCount = Math.Min(source.stackCount, copy.def.stackLimit);
+
+            copy.HitPoints = Math.Min(source.HitPoints, copy.MaxHitPoints);
+
+            var sourceQuality = source.TryGetComp<CompQuality>();
+            var targetQuality = copy.TryGetComp<CompQuality>();
+            if (sourceQuality != null && targetQuality != null)
+                targetQuality.SetQuality(sourceQuality.Quality, ArtGenerationContext.Colony);
+
+            return copy;
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not clone held thing {source}: {exception.Message}");
+            return null;
         }
     }
 }
