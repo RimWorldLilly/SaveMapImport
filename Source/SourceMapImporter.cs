@@ -286,6 +286,10 @@ public static class SourceMapImporter
                 zone.Delete();
             foreach (var area in target.areaManager.AllAreas.OfType<Area_Allowed>().ToList())
                 area.Delete();
+
+            // Built-in areas must remain registered with AreaManager. Clear
+            // their cell masks instead of deleting the built-in Area objects.
+            ClearBuiltInAreaMasks(target);
             return;
         }
 
@@ -341,6 +345,14 @@ public static class SourceMapImporter
             copiedZone.settings.CopyFrom(sourceZone.settings);
         }
 
+        // Built-in area instances are created by the target map's
+        // AreaManager. Copy their cell masks onto those existing instances.
+        CopyBuiltInAreaMask<Area_Home>(source, target);
+        CopyBuiltInAreaMask<Area_BuildRoof>(source, target);
+        CopyBuiltInAreaMask<Area_NoRoof>(source, target);
+        CopyBuiltInAreaMask<Area_SnowOrSandClear>(source, target);
+        CopyBuiltInAreaMask<Area_PollutionClear>(source, target);
+
         // Area_Allowed is a user-editable area whose cells can be safely
         // remapped to the target map. Built-in areas are map-specific and are
         // not replaced.
@@ -365,6 +377,34 @@ public static class SourceMapImporter
 
                 setAreaCell.Invoke(copiedArea, new object[] { cell, true });
             }
+        }
+    }
+
+    private static void ClearBuiltInAreaMasks(Map map)
+    {
+        CopyBuiltInAreaMask<Area_Home>(map, map, clear: true);
+        CopyBuiltInAreaMask<Area_BuildRoof>(map, map, clear: true);
+        CopyBuiltInAreaMask<Area_NoRoof>(map, map, clear: true);
+        CopyBuiltInAreaMask<Area_SnowOrSandClear>(map, map, clear: true);
+        CopyBuiltInAreaMask<Area_PollutionClear>(map, map, clear: true);
+    }
+
+    private static void CopyBuiltInAreaMask<T>(Map source, Map target, bool clear = false)
+        where T : Area
+    {
+        if (source?.areaManager == null || target?.areaManager == null)
+            return;
+
+        var sourceArea = source.areaManager.Get<T>();
+        var targetArea = target.areaManager.Get<T>();
+        if (targetArea == null)
+            return;
+
+        foreach (var cell in target.AllCells)
+        {
+            var shouldContainCell = !clear && sourceArea != null &&
+                                    cell.InBounds(source) && sourceArea[cell];
+            targetArea[cell] = shouldContainCell;
         }
     }
 
