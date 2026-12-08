@@ -1810,6 +1810,36 @@ public static class SourceMapImporter
         return copy;
     }
 
+    private static void CopyArtState(Thing source, Thing target)
+    {
+        var sourceComp = source.TryGetComp<CompArt>();
+        var targetComp = target.TryGetComp<CompArt>();
+        if (sourceComp == null || targetComp == null)
+            return;
+
+        // Clear any artwork generated while the target Thing was constructed.
+        // The source TaleReference points into the source world's TaleManager,
+        // so never reuse it on the newly imported map.
+        targetComp.Clear();
+        if (!sourceComp.Active)
+            return;
+
+        var sourceTaleReference = sourceComp.TaleRef;
+        if (sourceTaleReference == null)
+            return;
+
+        targetComp.Title = sourceComp.Title;
+        SetPrivateField(targetComp, "authorNameInt", sourceComp.AuthorName);
+
+        // A tale-less reference keeps CompArt active and lets RimWorld generate
+        // a safe generic description. Reuse only the deterministic seed, not
+        // the Tale/world object itself.
+        var targetTaleReference = new TaleReference();
+        SetPrivateField(targetTaleReference, "seed",
+            GetPrivateField(sourceTaleReference, "seed"));
+        SetPrivateField(targetComp, "taleRef", targetTaleReference);
+    }
+
     private static void CopyBasicThingState(Thing source, Thing target, bool copyMapPosition)
     {
         if (source == null || target == null)
@@ -1832,6 +1862,13 @@ public static class SourceMapImporter
         var sourceQuality = source.TryGetComp<CompQuality>();
         var targetQuality = target.TryGetComp<CompQuality>();
         if (sourceQuality != null && targetQuality != null)
-            targetQuality.SetQuality(sourceQuality.Quality, ArtGenerationContext.Colony);
+        {
+            // Passing a generation context here creates new random CompArt data.
+            // Keep quality independent; CopyArtState below restores the source's
+            // display metadata without carrying its source-world Tale reference.
+            targetQuality.SetQuality(sourceQuality.Quality, null);
+        }
+
+        TryCopyComponentState(source, "artwork", () => CopyArtState(source, target));
     }
 }
