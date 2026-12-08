@@ -320,6 +320,16 @@ public static class SourceMapImporter
             else
                 GenSpawn.Spawn(copy, original.Position, target, original.Rotation, WipeMode.Vanish);
 
+            if (copy.Spawned &&
+                original is IStoreSettingsParent sourceStorage &&
+                copy is IStoreSettingsParent targetStorage)
+            {
+                var sourceSettings = sourceStorage.GetStoreSettings();
+                var targetSettings = targetStorage.GetStoreSettings();
+                if (sourceSettings != null && targetSettings != null)
+                    targetSettings.CopyFrom(sourceSettings);
+            }
+
             if (original is Filth sourceFilthAfterSpawn && copy is Filth copiedFilthAfterSpawn &&
                 copiedFilthAfterSpawn.Spawned)
             {
