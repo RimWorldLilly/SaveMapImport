@@ -49,3 +49,5 @@
 - `Building_Casket`의 직접 보관 컨테이너는 내부 생존 폰을 PawnKindDef 기반으로 재생성해 target casket의 ThingOwner에 추가하고, 일반 폰 상태 복원 루틴을 적용한다. 보관 시체는 새 Pawn을 컨테이너에 추가한 뒤 Pawn.Kill을 호출해 원본 Corpse의 보관 관계를 생성하고 부패 진행도를 복원한다. `CompTransporter`의 참조형 적재 폰/작업 목록은 아직 복제하지 않는다.
 
 - `ImportWindow`은 가져오기 옵션을 창 내부 draft로 편집한다. `선택 저장`에서만 ModSettings에 반영/Write하고, `취소` 또는 창 닫기는 draft를 폐기한다.
+
+- 정확히 `CompThingContainer` 타입의 기본 ThingOwner 컨테이너는 내부 일반 Item을 기본 속성 복사 경로로 가져온다. 파생형(`CompGenepackContainer`, `CompRelicContainer`, `CompEggContainer`) 및 CompDryadHolder/CompEntityHolder/CompTransporter는 별도 연관 상태가 있으므로 일반 컨테이너 복제 대상에서 제외한다. 항목 옵션에 따라 대상의 유지 건물 내부 일반 Item을 지우거나 기본 유지한다.

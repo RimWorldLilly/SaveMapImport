@@ -255,6 +255,8 @@ public static class SourceMapImporter
 
     private static void TransferThings(Map source, Map target, SaveMapImportSettings settings)
     {
+        ClearNestedItemContainers(target, settings);
+
         var existing = target.listerThings.AllThings.ToList();
         foreach (var thing in existing)
         {
@@ -554,6 +556,7 @@ public static class SourceMapImporter
             if (copy.Spawned)
             {
                 CopyVanillaCompState(original, copy);
+                CopySimpleThingContainerContents(original, copy, settings);
 
                 if (original is IStoreSettingsParent sourceStorage &&
                     copy is IStoreSettingsParent targetStorage)
@@ -588,6 +591,91 @@ public static class SourceMapImporter
         catch (Exception exception)
         {
             Log.Warning($"[SaveMapImport] Skipped {original}: {exception.Message}");
+        }
+    }
+
+    private static void ClearNestedItemContainers(Map map, SaveMapImportSettings settings)
+    {
+        if (map?.listerThings == null || settings.items == MapImportAction.KeepDefault)
+            return;
+
+        foreach (var parent in map.listerThings.AllThings.OfType<ThingWithComps>().ToList())
+        {
+            // Only the exact base component is handled here. Derived genepack,
+            // relic and egg containers carry additional semantic state.
+            if (ActionFor(parent, settings) != MapImportAction.KeepDefault)
+                continue;
+
+            foreach (var container in parent.AllComps
+                         .Where(comp => comp.GetType() == typeof(CompThingContainer))
+                         .Cast<CompThingContainer>())
+            {
+                var owner = container.GetDirectlyHeldThings();
+                if (owner == null)
+                    continue;
+
+                foreach (var heldThing in owner.ToList())
+                {
+                    if (heldThing == null || heldThing.def.category != ThingCategory.Item ||
+                        ActionFor(heldThing, settings) == MapImportAction.KeepDefault)
+                        continue;
+
+                    owner.Remove(heldThing);
+                    if (!heldThing.Destroyed)
+                        heldThing.Destroy(DestroyMode.Vanish);
+                }
+            }
+        }
+    }
+
+    private static void CopySimpleThingContainerContents(Thing source, Thing target,
+        SaveMapImportSettings settings)
+    {
+        if (settings.items != MapImportAction.Import ||
+            source is not ThingWithComps sourceWithComps ||
+            target is not ThingWithComps targetWithComps)
+            return;
+
+        var targetContainers = targetWithComps.AllComps
+            .Where(comp => comp.GetType() == typeof(CompThingContainer))
+            .Cast<CompThingContainer>()
+            .ToList();
+
+        foreach (var sourceContainer in sourceWithComps.AllComps
+                     .Where(comp => comp.GetType() == typeof(CompThingContainer))
+                     .Cast<CompThingContainer>())
+        {
+            var targetContainer = targetContainers.FirstOrDefault();
+            if (targetContainer == null)
+                continue;
+            targetContainers.Remove(targetContainer);
+
+            var sourceOwner = sourceContainer.GetDirectlyHeldThings();
+            var targetOwner = targetContainer.GetDirectlyHeldThings();
+            if (sourceOwner == null || targetOwner == null)
+                continue;
+
+            foreach (var sourceThing in sourceOwner.ToList())
+            {
+                if (sourceThing == null || sourceThing.Destroyed ||
+                    sourceThing.def.category != ThingCategory.Item ||
+                    ActionFor(sourceThing, settings) != MapImportAction.Import)
+                    continue;
+
+                var copiedThing = MakeHeldThingCopy(sourceThing);
+                if (copiedThing == null)
+                    continue;
+
+                if (!targetOwner.TryAdd(copiedThing))
+                {
+                    if (!copiedThing.Destroyed)
+                        copiedThing.Destroy(DestroyMode.Vanish);
+                    Log.Warning($"[SaveMapImport] Could not add nested item {sourceThing} to {target}.");
+                    continue;
+                }
+
+                CopyVanillaCompState(sourceThing, copiedThing);
+            }
         }
     }
 
