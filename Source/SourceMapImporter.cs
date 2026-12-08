@@ -359,23 +359,20 @@ public static class SourceMapImporter
         foreach (var area in target.areaManager.AllAreas.OfType<Area_Allowed>().ToList())
             area.Delete();
 
-        var setAreaCell = typeof(Area).GetMethod("Set",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        if (setAreaCell == null)
-            throw new MissingMethodException(typeof(Area).FullName, "Set");
-
         foreach (var sourceArea in source.areaManager.AllAreas.OfType<Area_Allowed>())
         {
             if (!target.areaManager.TryMakeNewAllowed(out var copiedArea))
                 break;
 
             copiedArea.RenamableLabel = sourceArea.RenamableLabel;
+            copiedArea.SetColor(sourceArea.Color);
+
+            // The public Area indexer marks its cell drawer dirty and avoids
+            // reflection against Area.Set.
             foreach (var cell in target.AllCells)
             {
-                if (!cell.InBounds(source) || !sourceArea[cell])
-                    continue;
-
-                setAreaCell.Invoke(copiedArea, new object[] { cell, true });
+                if (cell.InBounds(source) && sourceArea[cell])
+                    copiedArea[cell] = true;
             }
         }
     }
@@ -478,6 +475,15 @@ public static class SourceMapImporter
                 GenSpawn.SpawnBuildingAsPossible((Building)copy, target, false);
             else
                 GenSpawn.Spawn(copy, original.Position, target, original.Rotation, WipeMode.Vanish);
+
+            if (!copy.Spawned)
+            {
+                // A blocked placement must not leave a newly-created,
+                // unspawned Thing outside any holder.
+                if (!copy.Destroyed)
+                    copy.Destroy(DestroyMode.Vanish);
+                return;
+            }
 
             if (copy.Spawned)
             {
