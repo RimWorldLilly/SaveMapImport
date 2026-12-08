@@ -299,11 +299,11 @@ public static class SourceMapImporter
 
             if (original is Building building)
             {
-                TrySpawnThing(building, target, true);
+                TrySpawnThing(building, target, true, settings, importedPawnNames, importedPawns);
                 continue;
             }
 
-            TrySpawnThing(original, target, false);
+            TrySpawnThing(original, target, false, settings, importedPawnNames, importedPawns);
         }
 
         CopyPawnRelations(importedPawns);
@@ -494,7 +494,7 @@ public static class SourceMapImporter
         return MapImportAction.KeepDefault;
     }
 
-    private static void TrySpawnThing(Thing original, Map target, bool building)
+    private static void TrySpawnThing(Thing original, Map target, bool building, SaveMapImportSettings settings, HashSet<string> importedPawnNames, Dictionary<Pawn, Pawn> importedPawns)
     {
         try
         {
@@ -563,6 +563,13 @@ public static class SourceMapImporter
                     if (sourceSettings != null && targetSettings != null)
                         targetSettings.CopyFrom(sourceSettings);
                 }
+
+                if (original is Building_Casket sourceCasket &&
+                    copy is Building_Casket copiedCasket)
+                {
+                    CopyCasketContents(sourceCasket, copiedCasket, target, settings,
+                        importedPawnNames, importedPawns);
+                }
             }
 
             if (original is Filth sourceFilthAfterSpawn && copy is Filth copiedFilthAfterSpawn &&
@@ -581,6 +588,117 @@ public static class SourceMapImporter
         catch (Exception exception)
         {
             Log.Warning($"[SaveMapImport] Skipped {original}: {exception.Message}");
+        }
+    }
+
+    private static void CopyCasketContents(Building_Casket source, Building_Casket target,
+        Map targetMap, SaveMapImportSettings settings, HashSet<string> importedPawnNames,
+        Dictionary<Pawn, Pawn> importedPawns)
+    {
+        var sourceContents = source?.GetDirectlyHeldThings();
+        var targetContents = target?.GetDirectlyHeldThings();
+        if (sourceContents == null || targetContents == null)
+            return;
+
+        foreach (var sourceThing in sourceContents.ToList())
+        {
+            if (sourceThing == null || sourceThing.Destroyed ||
+                ActionFor(sourceThing, settings) != MapImportAction.Import)
+                continue;
+
+            if (sourceThing is Pawn sourcePawn)
+            {
+                var copiedPawn = TryCopyHeldPawn(sourcePawn, targetMap, targetContents,
+                    importedPawnNames);
+                if (copiedPawn != null)
+                    importedPawns[sourcePawn] = copiedPawn;
+                continue;
+            }
+
+            // Dead pawns are represented by Corpse holders and need RimWorld's
+            // death/ejection lifecycle. Do not replace them with an invalid
+            // ThingMaker-created corpse inside a casket.
+            if (sourceThing is Corpse)
+            {
+                Log.Warning($"[SaveMapImport] Skipped corpse stored inside casket {source}: corpse-holder transfer is not supported yet.");
+                continue;
+            }
+
+            var copiedThing = MakeHeldThingCopy(sourceThing);
+            if (copiedThing == null)
+                continue;
+
+            if (!targetContents.TryAdd(copiedThing))
+            {
+                if (!copiedThing.Destroyed)
+                    copiedThing.Destroy(DestroyMode.Vanish);
+                Log.Warning($"[SaveMapImport] Could not add stored item {sourceThing} to imported casket {target}.");
+                continue;
+            }
+
+            CopyVanillaCompState(sourceThing, copiedThing);
+        }
+    }
+
+    private static Pawn TryCopyHeldPawn(Pawn source, Map targetMap, ThingOwner targetContents,
+        HashSet<string> importedPawnNames)
+    {
+        Pawn pawn = null;
+        try
+        {
+            if (source?.kindDef == null || targetContents == null)
+                return null;
+
+            var sourceName = source.Name?.ToStringFull;
+            if (!string.IsNullOrEmpty(sourceName) && !importedPawnNames.Add(sourceName))
+                return null;
+
+            if (!string.IsNullOrEmpty(sourceName) &&
+                targetMap.mapPawns.AllPawnsSpawned.Any(existingPawn =>
+                    string.Equals(existingPawn.Name?.ToStringFull, sourceName,
+                        StringComparison.OrdinalIgnoreCase)))
+                return null;
+
+            pawn = PawnGenerator.GeneratePawn(source.kindDef, ResolveFaction(source.Faction));
+            if (pawn == null)
+                return null;
+
+            CopyPawnGenes(source, pawn);
+            CopySkills(source, pawn);
+            CopyPawnIdentityAndTraits(source, pawn);
+            CopyPawnAge(source, pawn);
+            ClearGeneratedPawnGear(pawn);
+
+            // Add the pawn to the target casket first so its MapHeld/parent
+            // holder chain points at the newly generated map during restoration.
+            if (!targetContents.TryAdd(pawn))
+            {
+                pawn.Destroy(DestroyMode.Vanish);
+                return null;
+            }
+
+            CopyPawnGuestState(source, pawn);
+            CopyPawnIdeology(source, pawn);
+            CopyPawnGear(source, pawn);
+            if (source.RaceProps.Animal)
+                CopyAnimalTraining(source, pawn);
+            if (source.RaceProps.IsMechanoid)
+                CopyMechanoidState(source, pawn);
+            CopyPawnHealth(source, pawn);
+            CopyPawnNeeds(source, pawn);
+
+            return pawn;
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not copy casket occupant {source}: {exception.Message}");
+            if (pawn != null && !pawn.Destroyed)
+            {
+                if (pawn.holdingOwner == targetContents)
+                    targetContents.Remove(pawn);
+                pawn.Destroy(DestroyMode.Vanish);
+            }
+            return null;
         }
     }
 

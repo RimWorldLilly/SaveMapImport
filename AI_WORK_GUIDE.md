@@ -45,3 +45,5 @@
 - `Source/Patches.cs`
 - `About/About.xml`
 - `Build.bat`
+
+- `Building_Casket`의 직접 보관 컨테이너는 내부 생존 폰을 PawnKindDef 기반으로 재생성해 target casket의 ThingOwner에 추가하고, 일반 폰 상태 복원 루틴을 적용한다. 보관 시체와 `CompTransporter`의 참조형 적재 폰/작업 목록은 아직 복제하지 않는다.
