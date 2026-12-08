@@ -349,6 +349,8 @@ public static class SourceMapImporter
                 return;
 
             CopySkills(original, pawn);
+            CopyPawnIdentityAndTraits(original, pawn);
+            CopyPawnAge(original, pawn);
             CopyPawnGear(original, pawn);
 
             var cell = CellFinder.RandomClosewalkCellNear(original.Position, target, 5,
@@ -379,6 +381,45 @@ public static class SourceMapImporter
             targetSkill.passion = sourceSkill.passion;
             targetSkill.xpSinceLastLevel = sourceSkill.xpSinceLastLevel;
         }
+    }
+
+    private static void CopyPawnIdentityAndTraits(Pawn source, Pawn target)
+    {
+        if (source.Name != null)
+            target.Name = source.Name;
+
+        if (source.story?.traits == null || target.story?.traits == null)
+            return;
+
+        foreach (var existingTrait in target.story.traits.allTraits.ToList())
+            target.story.traits.RemoveTrait(existingTrait, true);
+
+        foreach (var sourceTrait in source.story.traits.allTraits)
+        {
+            // Gene-sourced traits depend on the source pawn's xenotype/gene graph
+            // and must not be attached to a newly generated pawn without that graph.
+            if (sourceTrait?.def == null || sourceTrait.sourceGene != null)
+                continue;
+
+            try
+            {
+                target.story.traits.GainTrait(
+                    new Trait(sourceTrait.def, sourceTrait.Degree, true), true);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning($"[SaveMapImport] Could not copy trait {sourceTrait}: {exception.Message}");
+            }
+        }
+    }
+
+    private static void CopyPawnAge(Pawn source, Pawn target)
+    {
+        if (source.ageTracker == null || target.ageTracker == null)
+            return;
+
+        target.ageTracker.AgeChronologicalTicks = source.ageTracker.AgeChronologicalTicks;
+        target.ageTracker.AgeBiologicalTicks = source.ageTracker.AgeBiologicalTicks;
     }
 
     private static void CopyPawnGear(Pawn source, Pawn target)
