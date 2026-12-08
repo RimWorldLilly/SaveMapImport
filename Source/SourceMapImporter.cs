@@ -470,6 +470,7 @@ public static class SourceMapImporter
             if (pawn == null)
                 return null;
 
+            CopyPawnGenes(original, pawn);
             CopySkills(original, pawn);
             CopyPawnIdentityAndTraits(original, pawn);
             CopyPawnAge(original, pawn);
@@ -526,6 +527,39 @@ public static class SourceMapImporter
         }
     }
 
+    private static void CopyPawnGenes(Pawn source, Pawn target)
+    {
+        if (!ModsConfig.BiotechActive || source.genes == null || target.genes == null)
+            return;
+
+        try
+        {
+            foreach (var generatedGene in target.genes.GenesListForReading.ToList())
+                target.genes.RemoveGene(generatedGene);
+
+            target.genes.SetXenotypeDirect(source.genes.Xenotype);
+            target.genes.xenotypeName = source.genes.xenotypeName;
+            target.genes.iconDef = source.genes.iconDef;
+            target.genes.hybrid = source.genes.hybrid;
+
+            foreach (var sourceGene in source.genes.Endogenes)
+            {
+                if (sourceGene?.def != null)
+                    target.genes.AddGene(sourceGene.def, false);
+            }
+
+            foreach (var sourceGene in source.genes.Xenogenes)
+            {
+                if (sourceGene?.def != null)
+                    target.genes.AddGene(sourceGene.def, true);
+            }
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not copy genes for {source}: {exception.Message}");
+        }
+    }
+
     private static void CopySkills(Pawn source, Pawn target)
     {
         if (source.skills == null || target.skills == null)
@@ -573,7 +607,10 @@ public static class SourceMapImporter
         if (source.story.traits == null || target.story.traits == null)
             return;
 
-        foreach (var existingTrait in target.story.traits.allTraits.ToList())
+        // Genes are copied before identity. Keep target gene-sourced traits
+        // created by AddGene while replacing only PawnGenerator's ordinary traits.
+        foreach (var existingTrait in target.story.traits.allTraits
+                     .Where(trait => trait.sourceGene == null).ToList())
             target.story.traits.RemoveTrait(existingTrait, true);
 
         foreach (var sourceTrait in source.story.traits.allTraits)
