@@ -25,6 +25,7 @@ public static class SourceMapImporter
         // Keep source faction instances alive until Scribe resolves references
         // from the selected map (Pawn.Faction, guest host, etc.).
         var sourceFactions = new List<Faction>();
+        var sourceIdeos = new List<Ideo>();
         WorldObject sourceMapParent = null;
         var enteredGame = false;
         var enteredMaps = false;
@@ -40,6 +41,22 @@ public static class SourceMapImporter
             // The map node contains faction references by load ID, but the
             // faction objects live under game/world/factionManager. Load those
             // objects into the same Scribe cross-reference session first.
+            var sourceIdeoListNode = Scribe.loader.curXmlParent["world"]?
+                ["ideoManager"]?["ideos"];
+            if (sourceIdeoListNode != null)
+            {
+                foreach (XmlNode ideoNode in sourceIdeoListNode.ChildNodes)
+                {
+                    if (ideoNode.NodeType != XmlNodeType.Element)
+                        continue;
+
+                    var sourceIdeo = ScribeExtractor.SaveableFromNode<Ideo>(
+                        ideoNode, Array.Empty<object>());
+                    if (sourceIdeo != null)
+                        sourceIdeos.Add(sourceIdeo);
+                }
+            }
+
             var factionListNode = Scribe.loader.curXmlParent["world"]?
                 ["factionManager"]?["allFactions"];
             if (factionListNode != null)
@@ -682,6 +699,7 @@ public static class SourceMapImporter
             GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
             ClearGeneratedPawnGear(pawn);
             CopyPawnGuestState(original, pawn);
+            CopyPawnIdeology(original, pawn);
             CopyPawnGear(original, pawn);
             if (original.RaceProps.Animal)
                 CopyAnimalTraining(original, pawn);
@@ -902,6 +920,17 @@ public static class SourceMapImporter
             target.guest.joinStatus = source.guest.joinStatus;
             target.guest.Released = source.guest.Released;
             target.guest.will = source.guest.will;
+            target.guest.slaveInteractionMode = source.guest.slaveInteractionMode;
+            target.guest.getRescuedThoughtOnUndownedBecauseOfPlayer =
+                source.guest.getRescuedThoughtOnUndownedBecauseOfPlayer;
+
+            if (source.guest.ideoForConversion != null)
+            {
+                var conversionIdeo = ResolveIdeo(source.guest.ideoForConversion,
+                    source.Faction, target.Faction);
+                if (conversionIdeo != null)
+                    target.guest.ideoForConversion = conversionIdeo;
+            }
             SetPrivateField(target.guest, "resistance", source.guest.Resistance);
             SetPrivateField(target.guest, "everEnslaved", source.guest.EverEnslaved);
 
@@ -991,6 +1020,75 @@ public static class SourceMapImporter
                 Log.Warning($"[SaveMapImport] Could not copy animal training {trainable}: {exception.Message}");
             }
         }
+    }
+
+    private static void CopyPawnIdeology(Pawn source, Pawn target)
+    {
+        if (!ModsConfig.IdeologyActive || source.ideo?.Ideo == null || target.ideo == null)
+            return;
+
+        var resolvedIdeo = ResolveIdeo(source.ideo.Ideo, source.Faction, target.Faction);
+        if (resolvedIdeo == null)
+        {
+            Log.Warning($"[SaveMapImport] Could not map ideology '{source.ideo.Ideo.name}' for {source}; generated ideology kept.");
+            return;
+        }
+
+        try
+        {
+            target.ideo.SetIdeo(resolvedIdeo);
+            SetPrivateField(target.ideo, "certaintyInt", source.ideo.Certainty);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not copy ideology for {source}: {exception.Message}");
+        }
+    }
+
+    private static Ideo ResolveIdeo(Ideo sourceIdeo, Faction sourceFaction, Faction targetFaction)
+    {
+        if (sourceIdeo == null || !ModsConfig.IdeologyActive || Find.IdeoManager == null)
+            return null;
+
+        // Preserve faction membership semantics first: a pawn following its
+        // source faction's primary ideology should follow the mapped faction's
+        // primary ideology in the current world.
+        if (sourceFaction?.ideos?.PrimaryIdeo == sourceIdeo &&
+            targetFaction?.ideos?.PrimaryIdeo != null)
+            return targetFaction.ideos.PrimaryIdeo;
+
+        var currentIdeos = Find.IdeoManager.IdeosListForReading;
+        var sourceName = sourceIdeo.name;
+        var sourceMemes = sourceIdeo.memes ?? new List<MemeDef>();
+
+        var exactMatches = currentIdeos.Where(candidate =>
+            candidate != null &&
+            string.Equals(candidate.name, sourceName, StringComparison.OrdinalIgnoreCase) &&
+            SameIdeoMemes(candidate, sourceMemes)).ToList();
+        if (exactMatches.Count == 1)
+            return exactMatches[0];
+
+        var nameMatches = currentIdeos.Where(candidate =>
+            candidate != null &&
+            string.Equals(candidate.name, sourceName, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (nameMatches.Count == 1)
+            return nameMatches[0];
+
+        var memeMatches = currentIdeos.Where(candidate =>
+            candidate != null && SameIdeoMemes(candidate, sourceMemes)).ToList();
+        if (memeMatches.Count == 1)
+            return memeMatches[0];
+
+        return null;
+    }
+
+    private static bool SameIdeoMemes(Ideo candidate, List<MemeDef> sourceMemes)
+    {
+        if (candidate?.memes == null || sourceMemes == null ||
+            candidate.memes.Count != sourceMemes.Count)
+            return false;
+
+        return sourceMemes.All(meme => candidate.memes.Contains(meme));
     }
 
     private static void CopyPawnNeeds(Pawn source, Pawn target)
