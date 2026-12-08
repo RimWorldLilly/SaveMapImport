@@ -16,6 +16,8 @@ public sealed class SaveGameMapInfo
     public int Tile;
     public int Width;
     public int Height;
+    public bool IsSettlement;
+    public bool IsPlayerSettlement;
 }
 
 public static class SaveGameMapReader
@@ -53,7 +55,11 @@ public static class SaveGameMapReader
             if (mapsNode == null)
                 throw new InvalidDataException("The save does not contain /savegame/game/maps.");
 
+            var playerFactionLoadId = ReadPlayerFactionLoadId(document);
+            var worldObjectsNode = document.SelectSingleNode(
+                "/savegame/game/world/worldObjects/worldObjects");
             var index = 0;
+
             foreach (XmlNode mapNode in mapsNode.ChildNodes)
             {
                 if (mapNode.NodeType != XmlNodeType.Element)
@@ -70,6 +76,9 @@ public static class SaveGameMapReader
                         CultureInfo.InvariantCulture, out var value) ? value : 0)
                     .ToArray();
 
+                var (isSettlement, isPlayerSettlement) =
+                    ReadSettlementFlags(mapNode, worldObjectsNode, playerFactionLoadId);
+
                 if (dimensions.Length < 3 || dimensions[0] <= 0 || dimensions[2] <= 0)
                 {
                     index++;
@@ -77,13 +86,19 @@ public static class SaveGameMapReader
                 }
 
                 int.TryParse(tileText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tile);
+                var kindLabel = isPlayerSettlement
+                    ? "★ 플레이어 정착지"
+                    : isSettlement ? "정착지" : $"지도 {index + 1}";
+
                 result.Add(new SaveGameMapInfo
                 {
                     Index = index,
                     Tile = tile,
                     Width = dimensions[0],
                     Height = dimensions[2],
-                    Label = $"지도 {index + 1}  |  타일 {tile}  |  {dimensions[0]} × {dimensions[2]}"
+                    IsSettlement = isSettlement,
+                    IsPlayerSettlement = isPlayerSettlement,
+                    Label = $"{kindLabel}  |  타일 {tile}  |  {dimensions[0]} × {dimensions[2]}"
                 });
                 index++;
             }
@@ -95,6 +110,64 @@ public static class SaveGameMapReader
         }
 
         return result;
+    }
+
+    private static string ReadPlayerFactionLoadId(XmlDocument document)
+    {
+        var factions = document.SelectNodes(
+            "/savegame/game/world/factionManager/allFactions/li");
+        if (factions == null)
+            return null;
+
+        foreach (XmlNode faction in factions)
+        {
+            if (!string.Equals(faction.SelectSingleNode("def")?.InnerText,
+                    "PlayerColony", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var loadId = faction.SelectSingleNode("loadID")?.InnerText;
+            if (!int.TryParse(loadId, NumberStyles.Integer,
+                    CultureInfo.InvariantCulture, out var numericId))
+                return null;
+
+            return $"Faction_{numericId}";
+        }
+
+        return null;
+    }
+
+    private static (bool IsSettlement, bool IsPlayerSettlement) ReadSettlementFlags(
+        XmlNode mapNode, XmlNode worldObjectsNode, string playerFactionLoadId)
+    {
+        if (worldObjectsNode == null)
+            return (false, false);
+
+        var parentLoadId = mapNode.SelectSingleNode("mapInfo/parent")?.InnerText;
+        if (string.IsNullOrEmpty(parentLoadId) ||
+            !parentLoadId.StartsWith("WorldObject_", StringComparison.Ordinal))
+            return (false, false);
+
+        var numericId = parentLoadId.Substring("WorldObject_".Length);
+        foreach (XmlNode worldObject in worldObjectsNode.ChildNodes)
+        {
+            if (worldObject.NodeType != XmlNodeType.Element ||
+                !string.Equals(worldObject.SelectSingleNode("ID")?.InnerText,
+                    numericId, StringComparison.Ordinal))
+                continue;
+
+            var className = worldObject.Attributes?["Class"]?.Value ?? "";
+            var isSettlement = className.IndexOf("Settlement", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!isSettlement)
+                return (false, false);
+
+            var factionLoadId = worldObject.SelectSingleNode("faction")?.InnerText;
+            var isPlayerSettlement = !string.IsNullOrEmpty(playerFactionLoadId) &&
+                                     string.Equals(factionLoadId, playerFactionLoadId,
+                                         StringComparison.Ordinal);
+            return (true, isPlayerSettlement);
+        }
+
+        return (false, false);
     }
 
     public static bool TryGetSelectedMap(out SaveGameMapInfo mapInfo)

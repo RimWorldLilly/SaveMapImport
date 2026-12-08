@@ -31,7 +31,10 @@ public sealed class ImportWindow : Window
         selectedMapIndex = SaveMapImportMod.Settings.selectedMapIndex;
 
         if (string.IsNullOrEmpty(selectedPath) || !File.Exists(selectedPath))
+        {
             selectedPath = saveFiles.FirstOrDefault()?.FullName ?? "";
+            selectedMapIndex = -1;
+        }
 
         ReloadMaps();
     }
@@ -84,7 +87,7 @@ public sealed class ImportWindow : Window
                     string.Equals(selectedPath, file.FullName, StringComparison.OrdinalIgnoreCase)))
             {
                 selectedPath = file.FullName;
-                selectedMapIndex = 0;
+                selectedMapIndex = -1;
                 ReloadMaps();
             }
         }
@@ -171,7 +174,11 @@ public sealed class ImportWindow : Window
     {
         maps = SaveGameMapReader.ReadMaps(selectedPath);
         if (!maps.Any(map => map.Index == selectedMapIndex))
-            selectedMapIndex = maps.FirstOrDefault()?.Index ?? -1;
+        {
+            selectedMapIndex = maps.FirstOrDefault(map => map.IsPlayerSettlement)?.Index
+                               ?? maps.FirstOrDefault()?.Index
+                               ?? -1;
+        }
     }
 
     private void SaveSelection()
