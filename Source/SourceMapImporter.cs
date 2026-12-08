@@ -165,6 +165,7 @@ public static class SourceMapImporter
         }
 
         var importedPawnNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var importedPawns = new Dictionary<Pawn, Pawn>();
         foreach (var original in source.listerThings.AllThings.ToList())
         {
             if (original == null || original.Destroyed || !original.Spawned)
@@ -179,14 +180,21 @@ public static class SourceMapImporter
 
             if (original is Pawn sourcePawn)
             {
-                TrySpawnPawn(sourcePawn, target, importedPawnNames);
+                var copiedPawn = TrySpawnPawn(sourcePawn, target, importedPawnNames);
+                if (copiedPawn != null)
+                    importedPawns[sourcePawn] = copiedPawn;
                 continue;
             }
 
             if (original is Corpse sourceCorpse)
             {
                 if (sourceCorpse.InnerPawn != null)
-                    TrySpawnPawn(sourceCorpse.InnerPawn, target, importedPawnNames, sourceCorpse);
+                {
+                    var copiedPawn = TrySpawnPawn(sourceCorpse.InnerPawn, target,
+                        importedPawnNames, sourceCorpse);
+                    if (copiedPawn != null)
+                        importedPawns[sourceCorpse.InnerPawn] = copiedPawn;
+                }
                 continue;
             }
 
@@ -197,6 +205,40 @@ public static class SourceMapImporter
             }
 
             TrySpawnThing(original, target, false);
+        }
+
+        CopyPawnRelations(importedPawns);
+    }
+
+    private static void CopyPawnRelations(Dictionary<Pawn, Pawn> importedPawns)
+    {
+        foreach (var pair in importedPawns)
+        {
+            var sourcePawn = pair.Key;
+            var targetPawn = pair.Value;
+            if (sourcePawn?.relations == null || targetPawn?.relations == null)
+                continue;
+
+            foreach (var relation in sourcePawn.relations.DirectRelations.ToList())
+            {
+                if (relation?.def == null || relation.def.implied ||
+                    relation.otherPawn == null ||
+                    !importedPawns.TryGetValue(relation.otherPawn, out var targetRelatedPawn) ||
+                    targetRelatedPawn == targetPawn ||
+                    targetPawn.relations.DirectRelationExists(relation.def, targetRelatedPawn))
+                    continue;
+
+                try
+                {
+                    // Rebuild reverse-reference caches and reflexive relation
+                    // entries using the newly generated pawn objects.
+                    targetPawn.relations.AddDirectRelation(relation.def, targetRelatedPawn);
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning($"[SaveMapImport] Could not copy relation {relation.def} for {sourcePawn}: {exception.Message}");
+                }
+            }
         }
     }
 
@@ -402,32 +444,31 @@ public static class SourceMapImporter
         field.SetValue(instance, value);
     }
 
-    private static void TrySpawnPawn(Pawn original, Map target,
+    private static Pawn TrySpawnPawn(Pawn original, Map target,
         HashSet<string> importedPawnNames, Corpse sourceCorpse = null)
     {
         try
         {
             if (original.kindDef == null)
-                return;
+                return null;
 
             // Never import two source pawns with the same full name. This rule
             // is intentionally unconditional and has no user-facing toggle.
             var sourceName = original.Name?.ToStringFull;
             if (!string.IsNullOrEmpty(sourceName) && !importedPawnNames.Add(sourceName))
-                return;
+                return null;
 
             if (!string.IsNullOrEmpty(sourceName) &&
                 target.mapPawns.AllPawnsSpawned.Any(pawn =>
                     string.Equals(pawn.Name?.ToStringFull, sourceName, StringComparison.OrdinalIgnoreCase)))
-                return;
+                return null;
 
             // Pawns are regenerated from their kind rather than copied as raw
             // objects: their references, IDs and world ownership are not portable.
             var faction = ResolveFaction(original.Faction);
-
             var pawn = PawnGenerator.GeneratePawn(original.kindDef, faction);
             if (pawn == null)
-                return;
+                return null;
 
             CopySkills(original, pawn);
             CopyPawnIdentityAndTraits(original, pawn);
@@ -437,7 +478,7 @@ public static class SourceMapImporter
             var cell = CellFinder.RandomClosewalkCellNear(sourcePosition, target, 5,
                 c => c.Standable(target) && !c.Fogged(target));
             if (!cell.IsValid)
-                cell = CellFinder.RandomSpawnCellForPawnNear(original.Position, target);
+                cell = CellFinder.RandomSpawnCellForPawnNear(sourcePosition, target);
 
             GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
             ClearGeneratedPawnGear(pawn);
@@ -460,7 +501,7 @@ public static class SourceMapImporter
                 if (copiedCorpse == null)
                 {
                     Log.Warning($"[SaveMapImport] Could not create corpse for {original}.");
-                    return;
+                    return null;
                 }
 
                 copiedCorpse.Rotation = sourceCorpse.Rotation;
@@ -475,10 +516,13 @@ public static class SourceMapImporter
                     copiedRot.disabled = sourceRot.disabled;
                 }
             }
+
+            return pawn;
         }
         catch (Exception exception)
         {
             Log.Warning($"[SaveMapImport] Skipped pawn {original}: {exception.Message}");
+            return null;
         }
     }
 
