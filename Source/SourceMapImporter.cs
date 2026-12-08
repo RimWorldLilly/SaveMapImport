@@ -1199,7 +1199,16 @@ public static class SourceMapImporter
                 if (copiedHediff == null)
                     continue;
 
-                copiedHediff.Severity = sourceHediff.Severity;
+                // RimWorld's CopyFrom contract transfers base state (age,
+                // source metadata and severity) and, for HediffWithComps,
+                // delegates to matching HediffComp.CopyFrom implementations.
+                // This preserves supported tending, permanence and disease
+                // progression data without reusing the source Pawn reference.
+                copiedHediff.CopyFrom(sourceHediff);
+
+                // CopyFrom does not remap body-part references. Keep the part
+                // resolved against the newly generated pawn.
+                copiedHediff.Part = targetPart;
                 target.health.AddHediff(copiedHediff, targetPart);
             }
             catch (Exception exception)

@@ -23,3 +23,8 @@
 - 상층 지형을 적용하기 전에 생성 지도의 기존 기초 지형을 제거해 terrain change 처리 순서를 보정했습니다.
 - README의 구역/영역 지원 범위 설명을 실제 구현과 일치시켰습니다.
 - 생성 과정에서 무작위로 달라질 수 있는 폰/동물의 성별을 원본에 맞춰 복원합니다.
+
+
+- 폰의 Hediff 복사를 보강해 `Hediff.CopyFrom` 및 `HediffWithComps.CopyFrom` 경로로 경과 시간/출처/심각도와 지원되는 HediffComp 상태를 복원합니다.
+- 대상 폰의 신체 부위로 Hediff.Part를 다시 연결해 원본 Pawn의 BodyPartRecord 참조가 넘어가지 않도록 했습니다.
+- 빌드 및 인게임 테스트는 수행하지 않았습니다.
