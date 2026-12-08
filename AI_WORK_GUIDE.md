@@ -32,7 +32,7 @@
 - RimWorld 1.7 게임 소스: https://github.com/RimWorldLilly/RimWorldLib/tree/main/Assembly-CSharp
 - `ScribeLoader.InitLoading(path)`는 파일을 XML로 읽어 `Scribe.mode=LoadingVars`로 진입한다. 전체 세이브의 `maps/li` 노드를 독립적으로 로드하려면 Map의 ExposeData, CrossRef, PostLoadInit 및 Game/World 참조 의존성을 분석해야 한다.
 - 다른 저장소 SaveMaps의 blueprint 로더는 별도 Blueprint 스키마를 읽는 것이므로 일반 `.rws` map node에 그대로 적용하면 안 된다.
-- 원본 세이브는 읽기 전용으로 다루며 절대 덮어쓰지 않는다. 원본 MapParent는 Scribe 참조 해석용이며, 로드 후 반드시 대상 MapParent로 다시 연결한다.
+- 원본 세이브는 읽기 전용으로 다루며 절대 덮어쓰지 않는다. 원본 MapParent를 참조 해석에 사용하고 소스 지도 정리 전까지 유지한 뒤, 임시 소스 지도를 해당 월드 참조에서 분리한다.
 - 지도 크기 외의 데이터 이식은 테스트 전 완료로 주장하지 않는다.
 - 맵 생성 실패 또는 원본 파일 오류 시 기본 생성으로 안전하게 복귀하도록 설계한다.
 

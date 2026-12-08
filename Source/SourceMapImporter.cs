@@ -113,15 +113,20 @@ public static class SourceMapImporter
             if (sourceFactions.Count == 0)
                 Log.Warning("[SaveMapImport] No source factions were loaded; pawn faction references may be unavailable.");
 
-            // The imported map belongs to this new settlement, never to the
-            // source save world object. After Scribe resolves the source reference,
-            // point the imported map at the generated target MapParent.
-            source.info.parent = target.info.parent;
+            // Keep the original parent while finalizing and reading source-map
+            // data so source-side faction/home/incident properties remain accurate.
+            // The source parent is never inserted into the active WorldObjectsHolder.
+            source.info.parent = sourceMapParent as MapParent ?? target.info.parent;
             source.FinalizeLoading();
 
             TransferTerrainAndRoofs(source, target, settings);
             TransferThings(source, target, settings);
             TransferZonesAndAreas(source, target, settings);
+
+            // The deserialized source map is temporary and never saved as an
+            // active map in this world; detach it from the original world object
+            // before cleanup to avoid retaining a foreign-world reference.
+            source.info.parent = null;
 
             Log.Message($"[SaveMapImport] Imported map {mapInfo.Index} ({source.Size.x}x{source.Size.z}) into {target}.");
             return true;
