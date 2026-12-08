@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Save Map Import</name>
+  <packageId>Lilly.SaveMapImport</packageId>
+  <author>Lilly</author>
+  <url>https://github.com/RimWorldLilly/SaveMapImport</url>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+      <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>brrainz.harmony</li>
+  </loadAfter>
+  <description>새 정착지를 생성할 때 기존 RimWorld 세이브의 지도를 선택하고 가져오기 옵션을 설정합니다.</description>
+  <modVersion IgnoreIfNoMatchingField="True">1.1.2</modVersion>
+</ModMetaData>
