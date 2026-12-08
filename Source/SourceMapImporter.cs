@@ -37,9 +37,23 @@ public static class SourceMapImporter
                 throw new InvalidOperationException("Save has no maps node.");
             enteredMaps = true;
 
-            Scribe_Deep.Look(ref source, mapInfo.Index.ToString());
+            // Game stores maps as a Scribe deep list (<maps><li .../>).
+            // Scribe_Deep.Look expects a named child, not a numeric list index,
+            // so select the actual list element and pass it to Scribe's loader.
+            var mapNodes = Scribe.loader.curXmlParent.ChildNodes
+                .Cast<XmlNode>()
+                .Where(node => node.NodeType == XmlNodeType.Element)
+                .ToList();
+
+            if (mapInfo.Index < 0 || mapInfo.Index >= mapNodes.Count)
+                throw new ArgumentOutOfRangeException(nameof(mapInfo.Index),
+                    "Selected map index is outside the save's map list.");
+
+            source = ScribeExtractor.SaveableFromNode<Map>(
+                mapNodes[mapInfo.Index], Array.Empty<object>());
+
             if (source == null)
-                throw new InvalidOperationException("Could not deserialize the selected map.");
+                throw new InvalidOperationException("Could not deserialize the selected map node.");
 
             Scribe.ExitNode();
             enteredMaps = false;
