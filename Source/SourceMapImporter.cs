@@ -260,6 +260,13 @@ public static class SourceMapImporter
                 copy.stackCount = Math.Min(original.stackCount, copy.def.stackLimit);
 
             copy.HitPoints = Math.Min(original.HitPoints, copy.MaxHitPoints);
+
+            if (original is Plant sourcePlant && copy is Plant copiedPlant)
+            {
+                copiedPlant.Growth = sourcePlant.Growth;
+                copiedPlant.Age = sourcePlant.Age;
+            }
+
             if (copy.def.CanHaveFaction && original.Faction != null)
             {
                 var faction = Find.FactionManager.AllFactionsListForReading.Contains(original.Faction)
