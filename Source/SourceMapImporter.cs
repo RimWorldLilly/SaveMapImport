@@ -504,7 +504,29 @@ public static class SourceMapImporter
         if (source.Name != null)
             target.Name = source.Name;
 
-        if (source.story?.traits == null || target.story?.traits == null)
+        if (source.story == null || target.story == null)
+            return;
+
+        try
+        {
+            target.story.Childhood = source.story.Childhood;
+            target.story.Adulthood = source.story.Adulthood;
+            target.story.bodyType = source.story.bodyType;
+            target.story.headType = source.story.headType;
+            target.story.hairDef = source.story.hairDef;
+            target.story.HairColor = source.story.HairColor;
+            target.story.skinColorOverride = source.story.skinColorOverride;
+            target.story.title = source.story.title;
+            target.story.birthLastName = source.story.birthLastName;
+            target.story.favoriteColor = source.story.favoriteColor;
+            target.story.furDef = source.story.furDef;
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not copy complete appearance for {source}: {exception.Message}");
+        }
+
+        if (source.story.traits == null || target.story.traits == null)
             return;
 
         foreach (var existingTrait in target.story.traits.allTraits.ToList())
