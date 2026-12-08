@@ -847,15 +847,6 @@ public static class SourceMapImporter
             targetComp.ToSleep();
     }
 
-    private static object GetPrivateField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName,
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        if (field == null)
-            throw new MissingFieldException(instance.GetType().FullName, fieldName);
-        return field.GetValue(instance);
-    }
-
     private static void CopyAnimalTraining(Pawn source, Pawn target)
     {
         if (source.training == null || target.training == null)
