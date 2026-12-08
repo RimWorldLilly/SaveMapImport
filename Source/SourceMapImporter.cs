@@ -383,10 +383,8 @@ public static class SourceMapImporter
 
             // Pawns are regenerated from their kind rather than copied as raw
             // objects: their references, IDs and world ownership are not portable.
-            var faction = original.Faction != null &&
-                          Find.FactionManager.AllFactionsListForReading.Contains(original.Faction)
-                ? original.Faction
-                : (original.RaceProps.Animal || original.RaceProps.IsMechanoid ? null : Faction.OfPlayer);
+            var faction = ResolveFaction(original.Faction) ??
+                          (original.RaceProps.Animal || original.RaceProps.IsMechanoid ? null : Faction.OfPlayer);
 
             var pawn = PawnGenerator.GeneratePawn(original.kindDef, faction);
             if (pawn == null)
@@ -395,7 +393,6 @@ public static class SourceMapImporter
             CopySkills(original, pawn);
             CopyPawnIdentityAndTraits(original, pawn);
             CopyPawnAge(original, pawn);
-            CopyPawnGear(original, pawn);
 
             var cell = CellFinder.RandomClosewalkCellNear(original.Position, target, 5,
                 c => c.Standable(target) && !c.Fogged(target));
@@ -404,6 +401,8 @@ public static class SourceMapImporter
 
             GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
             CopyPawnHealth(original, pawn);
+            CopyPawnGuestState(original, pawn);
+            CopyPawnGear(original, pawn);
             if (original.RaceProps.Animal)
                 CopyAnimalTraining(original, pawn);
             if (original.RaceProps.IsMechanoid)
@@ -459,6 +458,83 @@ public static class SourceMapImporter
             {
                 Log.Warning($"[SaveMapImport] Could not copy trait {sourceTrait}: {exception.Message}");
             }
+        }
+    }
+
+    private static Faction ResolveFaction(Faction sourceFaction)
+    {
+        if (sourceFaction == null || Find.FactionManager == null)
+            return null;
+
+        var factions = Find.FactionManager.AllFactionsListForReading;
+        return factions.FirstOrDefault(faction => faction == sourceFaction) ??
+               factions.FirstOrDefault(faction => faction.def == sourceFaction.def &&
+                   string.Equals(faction.Name, sourceFaction.Name, StringComparison.OrdinalIgnoreCase)) ??
+               factions.FirstOrDefault(faction => faction.def == sourceFaction.def);
+    }
+
+    private static void CopyPawnGuestState(Pawn source, Pawn target)
+    {
+        if (source.guest == null || target.guest == null)
+            return;
+
+        var status = source.guest.GuestStatus;
+        var hostFaction = ResolveFaction(source.guest.HostFaction);
+        if (status == GuestStatus.Guest)
+        {
+            // Ordinary visitors are not automatically made guests unless the
+            // source save explicitly records a host faction for them.
+            if (hostFaction == null || target.Faction == null ||
+                target.Faction == hostFaction || target.Faction.HostileTo(hostFaction))
+                return;
+
+            target.guest.SetGuestStatus(hostFaction, GuestStatus.Guest);
+        }
+        else if (status == GuestStatus.Prisoner)
+        {
+            hostFaction ??= Faction.OfPlayer;
+            // Prisoners must remain members of their original faction. A
+            // missing/unmappable source faction cannot safely be represented.
+            if (target.Faction == null || target.Faction == hostFaction)
+                return;
+
+            target.guest.SetGuestStatus(hostFaction, GuestStatus.Prisoner);
+        }
+        else if (status == GuestStatus.Slave)
+        {
+            target.guest.SetGuestStatus(Faction.OfPlayer, GuestStatus.Slave);
+        }
+        else
+        {
+            return;
+        }
+
+        try
+        {
+            if (source.guest.ExclusiveInteractionMode != null)
+                target.guest.SetExclusiveInteraction(source.guest.ExclusiveInteractionMode);
+
+            target.guest.Recruitable = source.guest.Recruitable;
+            target.guest.joinStatus = source.guest.joinStatus;
+            target.guest.Released = source.guest.Released;
+            target.guest.will = source.guest.will;
+            SetPrivateField(target.guest, "resistance", source.guest.Resistance);
+            SetPrivateField(target.guest, "everEnslaved", source.guest.EverEnslaved);
+
+            if (GetPrivateField(source.guest, "enabledNonExclusiveInteractions")
+                is List<PrisonerInteractionModeDef> interactions)
+            {
+                foreach (var interaction in interactions)
+                    target.guest.ToggleNonExclusiveInteraction(interaction, true);
+            }
+
+            var slaveFaction = ResolveFaction(source.guest.SlaveFaction);
+            if (slaveFaction != null)
+                SetPrivateField(target.guest, "slaveFactionInt", slaveFaction);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not fully copy guest state for {source}: {exception.Message}");
         }
     }
 
