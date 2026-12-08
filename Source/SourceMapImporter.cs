@@ -359,6 +359,7 @@ public static class SourceMapImporter
                 cell = CellFinder.RandomSpawnCellForPawnNear(original.Position, target);
 
             GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
+            CopyPawnHealth(original, pawn);
         }
         catch (Exception exception)
         {
@@ -409,6 +410,48 @@ public static class SourceMapImporter
             catch (Exception exception)
             {
                 Log.Warning($"[SaveMapImport] Could not copy trait {sourceTrait}: {exception.Message}");
+            }
+        }
+    }
+
+    private static void CopyPawnHealth(Pawn source, Pawn target)
+    {
+        if (source.health?.hediffSet?.hediffs == null || target.health == null)
+            return;
+
+        foreach (var sourceHediff in source.health.hediffSet.hediffs.ToList())
+        {
+            if (sourceHediff?.def == null)
+                continue;
+
+            try
+            {
+                BodyPartRecord targetPart = null;
+                if (sourceHediff.Part != null)
+                {
+                    var matchingParts = target.RaceProps.body.GetPartsWithDef(sourceHediff.Part.def);
+                    targetPart = matchingParts.FirstOrDefault(part =>
+                        part.Label == sourceHediff.Part.Label) ?? matchingParts.FirstOrDefault();
+
+                    // Do not attach a body-part hediff to an unrelated part if
+                    // the generated pawn has a different body definition.
+                    if (targetPart == null)
+                    {
+                        Log.Warning($"[SaveMapImport] Could not map body part for hediff {sourceHediff.def}.");
+                        continue;
+                    }
+                }
+
+                var copiedHediff = HediffMaker.MakeHediff(sourceHediff.def, target, targetPart);
+                if (copiedHediff == null)
+                    continue;
+
+                copiedHediff.Severity = sourceHediff.Severity;
+                target.health.AddHediff(copiedHediff, targetPart);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning($"[SaveMapImport] Could not copy hediff {sourceHediff.def}: {exception.Message}");
             }
         }
     }
