@@ -183,10 +183,10 @@ public static class SourceMapImporter
                 continue;
             }
 
-            if (original is Corpse)
+            if (original is Corpse sourceCorpse)
             {
-                // Corpses retain references to their original pawn graph. Copying
-                // them independently would create invalid references in this world.
+                if (sourceCorpse.InnerPawn != null)
+                    TrySpawnPawn(sourceCorpse.InnerPawn, target, importedPawnNames, sourceCorpse);
                 continue;
             }
 
@@ -402,7 +402,8 @@ public static class SourceMapImporter
         field.SetValue(instance, value);
     }
 
-    private static void TrySpawnPawn(Pawn original, Map target, HashSet<string> importedPawnNames)
+    private static void TrySpawnPawn(Pawn original, Map target,
+        HashSet<string> importedPawnNames, Corpse sourceCorpse = null)
     {
         try
         {
@@ -432,20 +433,48 @@ public static class SourceMapImporter
             CopyPawnIdentityAndTraits(original, pawn);
             CopyPawnAge(original, pawn);
 
-            var cell = CellFinder.RandomClosewalkCellNear(original.Position, target, 5,
+            var sourcePosition = sourceCorpse?.Position ?? original.Position;
+            var cell = CellFinder.RandomClosewalkCellNear(sourcePosition, target, 5,
                 c => c.Standable(target) && !c.Fogged(target));
             if (!cell.IsValid)
                 cell = CellFinder.RandomSpawnCellForPawnNear(original.Position, target);
 
             GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
             ClearGeneratedPawnGear(pawn);
-            CopyPawnHealth(original, pawn);
             CopyPawnGuestState(original, pawn);
             CopyPawnGear(original, pawn);
             if (original.RaceProps.Animal)
                 CopyAnimalTraining(original, pawn);
             if (original.RaceProps.IsMechanoid)
                 CopyMechanoidState(original, pawn);
+            CopyPawnHealth(original, pawn);
+
+            if (sourceCorpse != null)
+            {
+                // Let RimWorld create the corpse through its normal death path.
+                // This keeps the inner Pawn/Corpse holder relationship valid.
+                if (!pawn.Dead)
+                    pawn.Kill(null, null);
+
+                var copiedCorpse = pawn.Corpse;
+                if (copiedCorpse == null)
+                {
+                    Log.Warning($"[SaveMapImport] Could not create corpse for {original}.");
+                    return;
+                }
+
+                copiedCorpse.Rotation = sourceCorpse.Rotation;
+                copiedCorpse.HitPoints = Math.Min(sourceCorpse.HitPoints, copiedCorpse.MaxHitPoints);
+                copiedCorpse.Age = sourceCorpse.Age;
+
+                var sourceRot = sourceCorpse.GetComp<CompRottable>();
+                var copiedRot = copiedCorpse.GetComp<CompRottable>();
+                if (sourceRot != null && copiedRot != null)
+                {
+                    copiedRot.RotProgress = sourceRot.RotProgress;
+                    copiedRot.disabled = sourceRot.disabled;
+                }
+            }
         }
         catch (Exception exception)
         {
