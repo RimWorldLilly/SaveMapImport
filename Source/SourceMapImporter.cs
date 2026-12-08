@@ -422,8 +422,7 @@ public static class SourceMapImporter
 
             // Pawns are regenerated from their kind rather than copied as raw
             // objects: their references, IDs and world ownership are not portable.
-            var faction = ResolveFaction(original.Faction) ??
-                          (original.RaceProps.Animal || original.RaceProps.IsMechanoid ? null : Faction.OfPlayer);
+            var faction = ResolveFaction(original.Faction);
 
             var pawn = PawnGenerator.GeneratePawn(original.kindDef, faction);
             if (pawn == null)
@@ -507,10 +506,24 @@ public static class SourceMapImporter
             return null;
 
         var factions = Find.FactionManager.AllFactionsListForReading;
-        return factions.FirstOrDefault(faction => faction == sourceFaction) ??
-               factions.FirstOrDefault(faction => faction.def == sourceFaction.def &&
-                   string.Equals(faction.Name, sourceFaction.Name, StringComparison.OrdinalIgnoreCase)) ??
-               factions.FirstOrDefault(faction => faction.def == sourceFaction.def);
+        var exactMatch = factions.FirstOrDefault(faction => faction == sourceFaction);
+        if (exactMatch != null)
+            return exactMatch;
+
+        var namedMatch = factions.FirstOrDefault(faction => faction.def == sourceFaction.def &&
+            string.Equals(faction.Name, sourceFaction.Name, StringComparison.OrdinalIgnoreCase));
+        if (namedMatch != null)
+            return namedMatch;
+
+        // Several factions can share a FactionDef (e.g. multiple hostile
+        // factions). Only use a def-only fallback when it is unambiguous.
+        var sameDef = factions.Where(faction => faction.def == sourceFaction.def).ToList();
+        if (sameDef.Count == 1)
+            return sameDef[0];
+
+        Log.Warning($"[SaveMapImport] Could not uniquely map source faction {sourceFaction.Name} ({sourceFaction.def}). " +
+                    "Pawns using it will not be assigned to an arbitrary faction.");
+        return null;
     }
 
     private static void CopyPawnGuestState(Pawn source, Pawn target)
