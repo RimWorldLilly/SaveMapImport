@@ -267,6 +267,12 @@ public static class SourceMapImporter
                 copiedPlant.Age = sourcePlant.Age;
             }
 
+            if (original is Filth sourceFilth && copy is Filth copiedFilth)
+            {
+                copiedFilth.thickness = Math.Min(sourceFilth.thickness, copiedFilth.def.filth.maxThickness);
+                copiedFilth.AddSources(sourceFilth.sources);
+            }
+
             if (copy.def.CanHaveFaction && original.Faction != null)
             {
                 var faction = Find.FactionManager.AllFactionsListForReading.Contains(original.Faction)
@@ -284,11 +290,33 @@ public static class SourceMapImporter
                 GenSpawn.SpawnBuildingAsPossible((Building)copy, target, false);
             else
                 GenSpawn.Spawn(copy, original.Position, target, original.Rotation, WipeMode.Vanish);
+
+            if (original is Filth sourceFilthAfterSpawn && copy is Filth copiedFilthAfterSpawn &&
+                copiedFilthAfterSpawn.Spawned)
+            {
+                // Filth.SpawnSetup initializes its lifetime fields. Restore the
+                // source age/lifetime after spawning so copied filth keeps its
+                // remaining lifetime instead of receiving a fresh one.
+                SetPrivateField(copiedFilthAfterSpawn, "growTick",
+                    Find.TickManager.TicksGame - sourceFilthAfterSpawn.TicksSinceThickened);
+                SetPrivateField(copiedFilthAfterSpawn, "disappearAfterTicks",
+                    sourceFilthAfterSpawn.DisappearAfterTicks);
+                target.mapDrawer.MapMeshDirty(copiedFilthAfterSpawn.Position, MapMeshFlagDefOf.Things);
+            }
         }
         catch (Exception exception)
         {
             Log.Warning($"[SaveMapImport] Skipped {original}: {exception.Message}");
         }
+    }
+
+    private static void SetPrivateField(object instance, string fieldName, object value)
+    {
+        var field = instance.GetType().GetField(fieldName,
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field == null)
+            throw new MissingFieldException(instance.GetType().FullName, fieldName);
+        field.SetValue(instance, value);
     }
 
     private static void TrySpawnPawn(Pawn original, Map target, HashSet<string> importedPawnNames)
