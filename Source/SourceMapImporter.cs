@@ -576,7 +576,7 @@ public static class SourceMapImporter
         return MapImportAction.KeepDefault;
     }
 
-    private static void TrySpawnThing(Thing original, Map target, bool building, SaveMapImportSettings settings, HashSet<string> importedPawnNames, Dictionary<Pawn, Pawn> importedPawns), Dictionary<Thing, Thing> importedThings)
+    private static void TrySpawnThing(Thing original, Map target, bool building, SaveMapImportSettings settings, HashSet<string> importedPawnNames, Dictionary<Pawn, Pawn> importedPawns, Dictionary<Thing, Thing> importedThings)
     {
         try
         {
