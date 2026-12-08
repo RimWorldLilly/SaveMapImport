@@ -290,6 +290,11 @@ public static class SourceMapImporter
 
             copy.HitPoints = Math.Min(original.HitPoints, copy.MaxHitPoints);
 
+            // SpawnBuildingAsPossible reads Position and Rotation from the
+            // unspawned Building instance; set them before invoking that API.
+            copy.Position = original.Position;
+            copy.Rotation = original.Rotation;
+
             if (original is Plant sourcePlant && copy is Plant copiedPlant)
             {
                 copiedPlant.Growth = sourcePlant.Growth;
