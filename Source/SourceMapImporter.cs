@@ -391,6 +391,8 @@ public static class SourceMapImporter
             CopyPawnHealth(original, pawn);
             if (original.RaceProps.Animal)
                 CopyAnimalTraining(original, pawn);
+            if (original.RaceProps.IsMechanoid)
+                CopyMechanoidState(original, pawn);
         }
         catch (Exception exception)
         {
@@ -443,6 +445,39 @@ public static class SourceMapImporter
                 Log.Warning($"[SaveMapImport] Could not copy trait {sourceTrait}: {exception.Message}");
             }
         }
+    }
+
+    private static void CopyMechanoidState(Pawn source, Pawn target)
+    {
+        if (source.needs?.energy != null && target.needs?.energy != null)
+        {
+            target.needs.energy.CurLevel = source.needs.energy.CurLevel;
+            SetPrivateField(target.needs.energy, "selfShutdown",
+                GetPrivateField(source.needs.energy, "selfShutdown"));
+        }
+
+        var sourceComp = source.TryGetComp<CompMechanoid>();
+        var targetComp = target.TryGetComp<CompMechanoid>();
+        if (sourceComp == null || targetComp == null)
+            return;
+
+        // Use the game's state-transition methods so the target pawn's job and
+        // attack-target registration are updated for the newly generated map.
+        if (sourceComp.Deactivated)
+            targetComp.Deactivate();
+        else if (sourceComp.Awake)
+            targetComp.WakeUp();
+        else
+            targetComp.ToSleep();
+    }
+
+    private static object GetPrivateField(object instance, string fieldName)
+    {
+        var field = instance.GetType().GetField(fieldName,
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field == null)
+            throw new MissingFieldException(instance.GetType().FullName, fieldName);
+        return field.GetValue(instance);
     }
 
     private static void CopyAnimalTraining(Pawn source, Pawn target)
