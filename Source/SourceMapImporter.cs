@@ -500,19 +500,13 @@ public static class SourceMapImporter
     {
         try
         {
-            var copy = ThingMaker.MakeThing(original.def, original.Stuff);
+            var copy = original is MinifiedThing sourceMinified
+                ? MakeMinifiedThingCopy(sourceMinified, settings)
+                : ThingMaker.MakeThing(original.def, original.Stuff);
             if (copy == null)
                 return;
 
-            if (copy.def.stackLimit > 1)
-                copy.stackCount = Math.Min(original.stackCount, copy.def.stackLimit);
-
-            copy.HitPoints = Math.Min(original.HitPoints, copy.MaxHitPoints);
-
-            // SpawnBuildingAsPossible reads Position and Rotation from the
-            // unspawned Building instance; set them before invoking that API.
-            copy.Position = original.Position;
-            copy.Rotation = original.Rotation;
+            CopyBasicThingState(original, copy, copyMapPosition: true);
 
             if (original is Plant sourcePlant && copy is Plant copiedPlant)
             {
@@ -525,19 +519,6 @@ public static class SourceMapImporter
                 copiedFilth.thickness = Math.Min(sourceFilth.thickness, copiedFilth.def.filth.maxThickness);
                 copiedFilth.AddSources(sourceFilth.sources);
             }
-
-            if (copy.def.CanHaveFaction && original.Faction != null)
-            {
-                // Source faction objects belong to the old save. Resolve them
-                // to the current world's faction instance rather than dropping
-                // the ownership/faction data merely because the references differ.
-                copy.SetFactionDirect(ResolveFaction(original.Faction));
-            }
-
-            var qualitySource = original.TryGetComp<CompQuality>();
-            var qualityTarget = copy.TryGetComp<CompQuality>();
-            if (qualitySource != null && qualityTarget != null)
-                qualityTarget.SetQuality(qualitySource.Quality, ArtGenerationContext.Colony);
 
             if (building)
                 GenSpawn.SpawnBuildingAsPossible((Building)copy, target, false);
@@ -662,7 +643,7 @@ public static class SourceMapImporter
                     ActionFor(sourceThing, settings) != MapImportAction.Import)
                     continue;
 
-                var copiedThing = MakeHeldThingCopy(sourceThing);
+                var copiedThing = MakeHeldThingCopy(sourceThing, settings);
                 if (copiedThing == null)
                     continue;
 
@@ -715,7 +696,7 @@ public static class SourceMapImporter
                 continue;
             }
 
-            var copiedThing = MakeHeldThingCopy(sourceThing);
+            var copiedThing = MakeHeldThingCopy(sourceThing, settings);
             if (copiedThing == null)
                 continue;
 
@@ -1549,24 +1530,17 @@ public static class SourceMapImporter
         }
     }
 
-    private static Thing MakeHeldThingCopy(Thing source)
+    private static Thing MakeHeldThingCopy(Thing source, SaveMapImportSettings settings = null)
     {
         try
         {
-            var copy = ThingMaker.MakeThing(source.def, source.Stuff);
+            var copy = source is MinifiedThing sourceMinified
+                ? MakeMinifiedThingCopy(sourceMinified, settings)
+                : ThingMaker.MakeThing(source.def, source.Stuff);
             if (copy == null)
                 return null;
 
-            if (copy.def.stackLimit > 1)
-                copy.stackCount = Math.Min(source.stackCount, copy.def.stackLimit);
-
-            copy.HitPoints = Math.Min(source.HitPoints, copy.MaxHitPoints);
-
-            var sourceQuality = source.TryGetComp<CompQuality>();
-            var targetQuality = copy.TryGetComp<CompQuality>();
-            if (sourceQuality != null && targetQuality != null)
-                targetQuality.SetQuality(sourceQuality.Quality, ArtGenerationContext.Colony);
-
+            CopyBasicThingState(source, copy, copyMapPosition: false);
             return copy;
         }
         catch (Exception exception)
@@ -1574,5 +1548,60 @@ public static class SourceMapImporter
             Log.Warning($"[SaveMapImport] Could not clone held thing {source}: {exception.Message}");
             return null;
         }
+    }
+
+    private static MinifiedThing MakeMinifiedThingCopy(MinifiedThing source,
+        SaveMapImportSettings settings = null)
+    {
+        if (source?.InnerThing == null)
+        {
+            Log.Warning($"[SaveMapImport] Skipped minified item {source}: source inner thing is missing.");
+            return null;
+        }
+
+        var copy = ThingMaker.MakeThing(source.def, source.Stuff) as MinifiedThing;
+        var innerCopy = ThingMaker.MakeThing(source.InnerThing.def, source.InnerThing.Stuff);
+        if (copy == null || innerCopy == null)
+        {
+            copy?.Destroy(DestroyMode.Vanish);
+            innerCopy?.Destroy(DestroyMode.Vanish);
+            return null;
+        }
+
+        CopyBasicThingState(source.InnerThing, innerCopy, copyMapPosition: true);
+        CopyVanillaCompState(source.InnerThing, innerCopy);
+
+        if (settings != null)
+            CopySimpleThingContainerContents(source.InnerThing, innerCopy, settings);
+
+        // Assigning InnerThing transfers ownership into MinifiedThing's own
+        // ThingOwner and is the game's supported way to recreate a minified item.
+        copy.InnerThing = innerCopy;
+        return copy;
+    }
+
+    private static void CopyBasicThingState(Thing source, Thing target, bool copyMapPosition)
+    {
+        if (source == null || target == null)
+            return;
+
+        if (target.def.stackLimit > 1)
+            target.stackCount = Math.Min(source.stackCount, target.def.stackLimit);
+
+        target.HitPoints = Math.Min(source.HitPoints, target.MaxHitPoints);
+
+        if (copyMapPosition)
+        {
+            target.Position = source.Position;
+            target.Rotation = source.Rotation;
+        }
+
+        if (target.def.CanHaveFaction && source.Faction != null)
+            target.SetFactionDirect(ResolveFaction(source.Faction));
+
+        var sourceQuality = source.TryGetComp<CompQuality>();
+        var targetQuality = target.TryGetComp<CompQuality>();
+        if (sourceQuality != null && targetQuality != null)
+            targetQuality.SetQuality(sourceQuality.Quality, ArtGenerationContext.Colony);
     }
 }
