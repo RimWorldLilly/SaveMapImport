@@ -49,3 +49,5 @@
 - `CompBiocodable`의 소유 폰 참조를 가져온 새 Pawn으로 재연결하고, 폰 자신의 장비/의복/인벤토리에서 자기 소유로 생체 인식된 장비도 복원합니다.
 
 - Hediff 복사 순서를 수정해 `AddHediff` 이후 실제 HediffSet에 남은 인스턴스에 원본 상태를 적용하고 건강 캐시를 갱신합니다. AddHediff의 경과 시간 초기화/병합/추가 콜백 때문에 상태가 유실되는 경우를 방지합니다.
+
+- `CompColorable` 색상, `CompStyleable`의 스타일 Def/표시 상태, `CompChangeableProjectile`의 장전 탄종/수량/허용 탄종 설정 복사를 추가했습니다. 원본 이념 Precept 참조는 대상 월드에 그대로 전달하지 않습니다.

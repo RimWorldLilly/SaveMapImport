@@ -57,3 +57,5 @@
 - 맵 Thing의 `CompAssignableToPawn` 지정 폰은 전체 폰 복사 후 `AssignedPawnsForReading`을 새 Pawn 사전으로 매핑하고 `CanAssignTo`/`TryAssignPawn`으로 복원한다. 생체 인식 아이템의 `CompBiocodable.CodedPawn`도 새 Pawn 참조로 다시 CodeFor한다. 폰 자신의 장비/의복/인벤토리에 있는 자기 생체 인식 아이템은 폰을 복사하는 시점에 직접 재코드한다.
 
 - Hediff는 `HediffSet.AddDirect`가 ageTicks를 0으로 초기화하고 PostAdd 콜백을 수행하므로, `AddHediff` 이후 target HediffSet에 실제로 추가되거나 병합된 Hediff 인스턴스에 `CopyFrom`을 호출한다. 적용 후 `HediffSet.DirtyCache()`로 건강/능력 캐시를 갱신한다.
+
+- CompColorable은 DesiredColor/활성 Color 상태를 복사하고 CompStyleable은 ThingStyleDef 및 everSeenByPlayer만 복사한다. `SourcePrecept`는 원본 Ideology 참조라 이식하지 않는다. CompChangeableProjectile은 LoadedShell/loadedCount 및 허용 탄종 StorageSettings를 복사한다.

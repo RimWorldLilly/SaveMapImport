@@ -989,6 +989,49 @@ public static class SourceMapImporter
             SetPrivateField(targetComp, "replenishInTicks",
                 GetPrivateField(sourceComp, "replenishInTicks"));
         });
+
+        TryCopyComponentState(source, "colorable", () =>
+        {
+            var sourceComp = source.TryGetComp<CompColorable>();
+            var targetComp = target.TryGetComp<CompColorable>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            if (sourceComp.DesiredColor.HasValue)
+                targetComp.DesiredColor = sourceComp.DesiredColor;
+            else if (sourceComp.Active)
+                targetComp.SetColor(sourceComp.Color);
+            else
+                targetComp.Disable();
+        });
+
+        TryCopyComponentState(source, "styleable", () =>
+        {
+            var sourceComp = source.TryGetComp<CompStyleable>();
+            var targetComp = target.TryGetComp<CompStyleable>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            // ThingStyleDef is a shared Def reference; SourcePrecept is a
+            // world/Ideology reference and is intentionally not transplanted.
+            targetComp.styleDef = sourceComp.styleDef;
+            targetComp.everSeenByPlayer = sourceComp.everSeenByPlayer;
+            targetComp.cachedStyleCategoryDef = null;
+        });
+
+        TryCopyComponentState(source, "changeable projectile", () =>
+        {
+            var sourceComp = source.TryGetComp<CompChangeableProjectile>();
+            var targetComp = target.TryGetComp<CompChangeableProjectile>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            targetComp.LoadShell(sourceComp.LoadedShell, sourceComp.loadedCount);
+            var sourceSettings = sourceComp.GetStoreSettings();
+            var targetSettings = targetComp.GetStoreSettings();
+            if (sourceSettings != null && targetSettings != null)
+                targetSettings.CopyFrom(sourceSettings);
+        });
     }
 
     private static void TryCopyComponentState(Thing source, string componentName, Action copy)
