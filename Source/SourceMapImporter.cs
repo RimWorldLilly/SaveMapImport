@@ -434,14 +434,18 @@ public static class SourceMapImporter
             else
                 GenSpawn.Spawn(copy, original.Position, target, original.Rotation, WipeMode.Vanish);
 
-            if (copy.Spawned &&
-                original is IStoreSettingsParent sourceStorage &&
-                copy is IStoreSettingsParent targetStorage)
+            if (copy.Spawned)
             {
-                var sourceSettings = sourceStorage.GetStoreSettings();
-                var targetSettings = targetStorage.GetStoreSettings();
-                if (sourceSettings != null && targetSettings != null)
-                    targetSettings.CopyFrom(sourceSettings);
+                CopyVanillaCompState(original, copy);
+
+                if (original is IStoreSettingsParent sourceStorage &&
+                    copy is IStoreSettingsParent targetStorage)
+                {
+                    var sourceSettings = sourceStorage.GetStoreSettings();
+                    var targetSettings = targetStorage.GetStoreSettings();
+                    if (sourceSettings != null && targetSettings != null)
+                        targetSettings.CopyFrom(sourceSettings);
+                }
             }
 
             if (original is Filth sourceFilthAfterSpawn && copy is Filth copiedFilthAfterSpawn &&
@@ -461,6 +465,68 @@ public static class SourceMapImporter
         {
             Log.Warning($"[SaveMapImport] Skipped {original}: {exception.Message}");
         }
+    }
+
+    private static void CopyVanillaCompState(Thing source, Thing target)
+    {
+        if (source == null || target == null)
+            return;
+
+        try
+        {
+            var sourceRefuelable = source.TryGetComp<CompRefuelable>();
+            var targetRefuelable = target.TryGetComp<CompRefuelable>();
+            if (sourceRefuelable != null && targetRefuelable != null)
+            {
+                SetPrivateField(targetRefuelable, "fuel", sourceRefuelable.Fuel);
+                SetPrivateField(targetRefuelable, "configuredTargetFuelLevel",
+                    GetPrivateField(sourceRefuelable, "configuredTargetFuelLevel"));
+                targetRefuelable.allowAutoRefuel = sourceRefuelable.allowAutoRefuel;
+            }
+
+            var sourceBattery = source.TryGetComp<CompPowerBattery>();
+            var targetBattery = target.TryGetComp<CompPowerBattery>();
+            if (sourceBattery != null && targetBattery != null)
+                targetBattery.SetStoredEnergyPct(sourceBattery.StoredEnergyPct);
+
+            var sourcePower = source.TryGetComp<CompPowerTrader>();
+            var targetPower = target.TryGetComp<CompPowerTrader>();
+            if (sourcePower != null && targetPower != null)
+                targetPower.PowerOn = sourcePower.PowerOn;
+
+            var sourceFlickable = source.TryGetComp<CompFlickable>();
+            var targetFlickable = target.TryGetComp<CompFlickable>();
+            if (sourceFlickable != null && targetFlickable != null)
+            {
+                targetFlickable.SwitchIsOn = sourceFlickable.SwitchIsOn;
+                SetPrivateField(targetFlickable, "wantSwitchOn",
+                    GetPrivateField(sourceFlickable, "wantSwitchOn"));
+            }
+
+            var sourceBreakdown = source.TryGetComp<CompBreakdownable>();
+            var targetBreakdown = target.TryGetComp<CompBreakdownable>();
+            if (sourceBreakdown?.BrokenDown == true &&
+                targetBreakdown != null && !targetBreakdown.BrokenDown)
+                targetBreakdown.DoBreakdown();
+
+            var sourceForbiddable = source.TryGetComp<CompForbiddable>();
+            var targetForbiddable = target.TryGetComp<CompForbiddable>();
+            if (sourceForbiddable != null && targetForbiddable != null)
+                targetForbiddable.Forbidden = sourceForbiddable.Forbidden;
+        }
+        catch (Exception exception)
+        {
+            Log.Warning($"[SaveMapImport] Could not copy all vanilla component state for {source}: {exception.Message}");
+        }
+    }
+
+    private static object GetPrivateField(object instance, string fieldName)
+    {
+        var field = instance.GetType().GetField(fieldName,
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field == null)
+            throw new MissingFieldException(instance.GetType().FullName, fieldName);
+        return field.GetValue(instance);
     }
 
     private static void SetPrivateField(object instance, string fieldName, object value)
