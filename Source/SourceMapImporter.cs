@@ -868,6 +868,46 @@ public static class SourceMapImporter
             if (sourceComp != null && targetComp != null)
                 targetComp.Forbidden = sourceComp.Forbidden;
         });
+
+        TryCopyComponentState(source, "rottable", () =>
+        {
+            var sourceComp = source.TryGetComp<CompRottable>();
+            var targetComp = target.TryGetComp<CompRottable>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            targetComp.RotProgress = sourceComp.RotProgress;
+            targetComp.disabled = sourceComp.disabled;
+        });
+
+        TryCopyComponentState(source, "apparel charges", () =>
+        {
+            var sourceComp = source.TryGetComp<CompApparelVerbOwner_Charged>();
+            var targetComp = target.TryGetComp<CompApparelVerbOwner_Charged>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            SetPrivateField(targetComp, "remainingCharges", sourceComp.RemainingCharges);
+
+            if (sourceComp is CompApparelReloadable sourceReloadable &&
+                targetComp is CompApparelReloadable targetReloadable)
+            {
+                SetPrivateField(targetReloadable, "replenishInTicks",
+                    GetPrivateField(sourceReloadable, "replenishInTicks"));
+            }
+        });
+
+        TryCopyComponentState(source, "equippable ability charges", () =>
+        {
+            var sourceComp = source.TryGetComp<CompEquippableAbilityReloadable>();
+            var targetComp = target.TryGetComp<CompEquippableAbilityReloadable>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            targetComp.RemainingCharges = sourceComp.RemainingCharges;
+            SetPrivateField(targetComp, "replenishInTicks",
+                GetPrivateField(sourceComp, "replenishInTicks"));
+        });
     }
 
     private static void TryCopyComponentState(Thing source, string componentName, Action copy)
@@ -1474,6 +1514,7 @@ public static class SourceMapImporter
                 try
                 {
                     target.equipment.AddEquipment(copy);
+                    CopyVanillaCompState(sourceEquipment, copy);
                 }
                 catch (Exception exception)
                 {
@@ -1495,6 +1536,7 @@ public static class SourceMapImporter
                 try
                 {
                     target.apparel.Wear(copy, false, false);
+                    CopyVanillaCompState(sourceApparel, copy);
                 }
                 catch (Exception exception)
                 {
@@ -1516,6 +1558,7 @@ public static class SourceMapImporter
                 try
                 {
                     target.inventory.TryAddAndUnforbid(copy);
+                    CopyVanillaCompState(sourceItem, copy);
                     if (!copy.Destroyed && !copy.Spawned &&
                         !target.inventory.innerContainer.Contains(copy))
                         copy.Destroy(DestroyMode.Vanish);
