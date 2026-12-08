@@ -309,6 +309,7 @@ public static class SourceMapImporter
             TrySpawnThing(original, target, false, settings, importedPawnNames, importedPawns, importedThings);
         }
 
+        TransferPreservedThingContainerContents(source, target, settings);
         CopyPawnRelations(importedPawns);
         CopyAssignableThingState(importedThings, importedPawns);
         CopyBiocodableThingState(importedThings, importedPawns);
@@ -663,11 +664,11 @@ public static class SourceMapImporter
 
         foreach (var parent in map.listerThings.AllThings.OfType<ThingWithComps>().ToList())
         {
-            // Only the exact base component is handled here. Derived genepack,
+            // Clear all default-map basic containers when item import/remove is
+            // selected. This prevents contents from being dropped onto the map
+            // when their parent building is replaced later in this pass.
+            // Only the exact base component is handled; derived genepack,
             // relic and egg containers carry additional semantic state.
-            if (ActionFor(parent, settings) != MapImportAction.KeepDefault)
-                continue;
-
             foreach (var container in parent.AllComps
                          .Where(comp => comp.GetType() == typeof(CompThingContainer))
                          .Cast<CompThingContainer>())
@@ -687,6 +688,39 @@ public static class SourceMapImporter
                         heldThing.Destroy(DestroyMode.Vanish);
                 }
             }
+        }
+    }
+
+    private static void TransferPreservedThingContainerContents(Map source, Map target,
+        SaveMapImportSettings settings)
+    {
+        if (settings.items != MapImportAction.Import ||
+            settings.structures != MapImportAction.KeepDefault)
+            return;
+
+        var targetBuildings = target.listerThings.AllThings
+            .OfType<Building>()
+            .Where(building => ActionFor(building, settings) == MapImportAction.KeepDefault)
+            .ToList();
+
+        foreach (var sourceBuilding in source.listerThings.AllThings.OfType<Building>())
+        {
+            if (ActionFor(sourceBuilding, settings) != MapImportAction.KeepDefault ||
+                !sourceBuilding.Spawned ||
+                sourceBuilding.GetComps<CompThingContainer>()
+                    .All(comp => comp.GetType() != typeof(CompThingContainer)))
+                continue;
+
+            // Structure=KeepDefault means the target map retains the generated
+            // building. Match by exact ThingDef and anchor cell before copying
+            // the source container contents into that existing counterpart.
+            var targetBuilding = targetBuildings.FirstOrDefault(candidate =>
+                candidate.def == sourceBuilding.def &&
+                candidate.Position == sourceBuilding.Position);
+            if (targetBuilding == null)
+                continue;
+
+            CopySimpleThingContainerContents(sourceBuilding, targetBuilding, settings);
         }
     }
 
