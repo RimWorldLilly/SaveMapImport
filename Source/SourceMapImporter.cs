@@ -439,6 +439,7 @@ public static class SourceMapImporter
                 cell = CellFinder.RandomSpawnCellForPawnNear(original.Position, target);
 
             GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
+            ClearGeneratedPawnGear(pawn);
             CopyPawnHealth(original, pawn);
             CopyPawnGuestState(original, pawn);
             CopyPawnGear(original, pawn);
@@ -706,6 +707,17 @@ public static class SourceMapImporter
 
         target.ageTracker.AgeChronologicalTicks = source.ageTracker.AgeChronologicalTicks;
         target.ageTracker.AgeBiologicalTicks = source.ageTracker.AgeBiologicalTicks;
+    }
+
+    private static void ClearGeneratedPawnGear(Pawn pawn)
+    {
+        // PawnGenerator may equip apparel, weapons and inventory before import.
+        // Remove those generated contents first so the source loadout is not
+        // duplicated. Do this before setting prisoner/slave status, since those
+        // status transitions may drop any currently worn equipment.
+        pawn.equipment?.DestroyAllEquipment(DestroyMode.Vanish);
+        pawn.apparel?.DestroyAll(DestroyMode.Vanish);
+        pawn.inventory?.DestroyAll(DestroyMode.Vanish);
     }
 
     private static void CopyPawnGear(Pawn source, Pawn target)
