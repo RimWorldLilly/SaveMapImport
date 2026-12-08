@@ -360,6 +360,8 @@ public static class SourceMapImporter
 
             GenSpawn.Spawn(pawn, cell, target, WipeMode.Vanish);
             CopyPawnHealth(original, pawn);
+            if (original.RaceProps.Animal)
+                CopyAnimalTraining(original, pawn);
         }
         catch (Exception exception)
         {
@@ -410,6 +412,53 @@ public static class SourceMapImporter
             catch (Exception exception)
             {
                 Log.Warning($"[SaveMapImport] Could not copy trait {sourceTrait}: {exception.Message}");
+            }
+        }
+    }
+
+    private static void CopyAnimalTraining(Pawn source, Pawn target)
+    {
+        if (source.training == null || target.training == null)
+            return;
+
+        // GetSteps is internal in the game assembly. Reflect it so partially
+        // completed training (not only fully learned training) can be preserved.
+        var getSteps = typeof(Pawn_TrainingTracker).GetMethod(
+            "GetSteps", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        foreach (var trainable in DefDatabase<TrainableDef>.AllDefsListForReading)
+        {
+            try
+            {
+                if (source.training.GetWanted(trainable))
+                    target.training.SetWantedRecursive(trainable, true);
+
+                int sourceSteps = 0;
+                if (getSteps != null)
+                {
+                    sourceSteps = (int)getSteps.Invoke(source.training, new object[] { trainable });
+                }
+                else if (source.training.HasLearned(trainable))
+                {
+                    sourceSteps = trainable.steps;
+                }
+
+                sourceSteps = Math.Max(0, Math.Min(sourceSteps, trainable.steps));
+                if (sourceSteps <= 0)
+                    continue;
+
+                if (source.training.HasLearned(trainable))
+                {
+                    target.training.Train(trainable, null, true);
+                    continue;
+                }
+
+                for (int i = 0; i < sourceSteps; i++)
+                    target.training.Train(trainable, null, false);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning($"[SaveMapImport] Could not copy animal training {trainable}: {exception.Message}");
             }
         }
     }
