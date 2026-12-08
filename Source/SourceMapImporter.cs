@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -1079,6 +1080,82 @@ public static class SourceMapImporter
                 targetComp.ingredients.AddRange(sourceComp.ingredients);
             SetPrivateField(targetComp, "cachedMergeCompatibilityTags", null);
         });
+
+        TryCopyComponentState(source, "book", () => CopyBookState(source, target));
+    }
+
+    private static void CopyBookState(Thing source, Thing target)
+    {
+        if (source is not Book sourceBook || target is not Book targetBook)
+            return;
+
+        // These are book-local values. The cached generated description is not
+        // copied because it can contain context from the source settlement.
+        SetPrivateField(targetBook, "title", GetPrivateField(sourceBook, "title"));
+        SetPrivateField(targetBook, "descriptionFlavor",
+            GetPrivateField(sourceBook, "descriptionFlavor"));
+        SetPrivateField(targetBook, "generations",
+            GetPrivateField(sourceBook, "generations"));
+        targetBook.SetJoyFactor(sourceBook.JoyFactor);
+        targetBook.SetMentalBreakChance(sourceBook.MentalBreakChancePerHour);
+
+        var sourceDoers = sourceBook.BookComp?.Doers?.ToList();
+        var targetDoers = targetBook.BookComp?.Doers?.ToList();
+        if (sourceDoers == null || targetDoers == null)
+            return;
+
+        var count = Math.Min(sourceDoers.Count, targetDoers.Count);
+        for (var i = 0; i < count; i++)
+        {
+            var sourceDoer = sourceDoers[i];
+            var targetDoer = targetDoers[i];
+            if (sourceDoer == null || targetDoer == null ||
+                sourceDoer.GetType() != targetDoer.GetType())
+                continue;
+
+            var doerType = sourceDoer.GetType();
+            if (doerType == typeof(BookOutcomeDoerGainSkillExp) ||
+                doerType == typeof(ReadingOutcomeDoerGainResearch) ||
+                doerType == typeof(ReadingOutcomeDoerGainAnomalyResearch))
+            {
+                CopyBookDefFloatValues(sourceDoer, targetDoer);
+            }
+            else if (doerType == typeof(BookOutcomeDoer_GiveQuest))
+            {
+                // Quest instances belong to the source world and must never be
+                // shared. An undiscovered quest can be regenerated in the
+                // target world from the same QuestScriptDef; an already-given
+                // quest is deliberately not duplicated.
+                var sourceQuest = GetPrivateField(sourceDoer, "quest");
+                if (sourceQuest != null)
+                {
+                    SetPrivateField(targetDoer, "hasQuest", false);
+                    SetPrivateField(targetDoer, "questDef", null);
+                    SetPrivateField(targetDoer, "giveNext", false);
+                }
+                else
+                {
+                    SetPrivateField(targetDoer, "hasQuest",
+                        GetPrivateField(sourceDoer, "hasQuest"));
+                    SetPrivateField(targetDoer, "questDef",
+                        GetPrivateField(sourceDoer, "questDef"));
+                    SetPrivateField(targetDoer, "giveNext",
+                        GetPrivateField(sourceDoer, "giveNext"));
+                }
+            }
+        }
+    }
+
+    private static void CopyBookDefFloatValues(object sourceDoer, object targetDoer)
+    {
+        var sourceValues = GetPrivateField(sourceDoer, "values") as IDictionary;
+        var targetValues = GetPrivateField(targetDoer, "values") as IDictionary;
+        if (sourceValues == null || targetValues == null)
+            return;
+
+        targetValues.Clear();
+        foreach (DictionaryEntry entry in sourceValues)
+            targetValues[entry.Key] = entry.Value;
     }
 
     private static void TryCopyComponentState(Thing source, string componentName, Action copy)
