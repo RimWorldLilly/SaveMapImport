@@ -59,3 +59,5 @@
 - Hediff는 `HediffSet.AddDirect`가 ageTicks를 0으로 초기화하고 PostAdd 콜백을 수행하므로, `AddHediff` 이후 target HediffSet에 실제로 추가되거나 병합된 Hediff 인스턴스에 `CopyFrom`을 호출한다. 적용 후 `HediffSet.DirtyCache()`로 건강/능력 캐시를 갱신한다.
 
 - CompColorable은 DesiredColor/활성 Color 상태를 복사하고 CompStyleable은 ThingStyleDef 및 everSeenByPlayer만 복사한다. `SourcePrecept`는 원본 Ideology 참조라 이식하지 않는다. CompChangeableProjectile은 LoadedShell/loadedCount 및 허용 탄종 StorageSettings를 복사한다.
+
+- `CompIngredients.ingredients` ThingDef 목록을 복사하고 캐시된 병합 호환성 태그를 무효화해 가공품의 원재료 이력과 스택 병합 규칙을 보존한다.

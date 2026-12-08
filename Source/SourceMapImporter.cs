@@ -1032,6 +1032,19 @@ public static class SourceMapImporter
             if (sourceSettings != null && targetSettings != null)
                 targetSettings.CopyFrom(sourceSettings);
         });
+
+        TryCopyComponentState(source, "ingredients", () =>
+        {
+            var sourceComp = source.TryGetComp<CompIngredients>();
+            var targetComp = target.TryGetComp<CompIngredients>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            targetComp.ingredients.Clear();
+            if (sourceComp.ingredients != null)
+                targetComp.ingredients.AddRange(sourceComp.ingredients);
+            SetPrivateField(targetComp, "cachedMergeCompatibilityTags", null);
+        });
     }
 
     private static void TryCopyComponentState(Thing source, string componentName, Action copy)
