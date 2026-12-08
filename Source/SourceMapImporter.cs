@@ -477,58 +477,97 @@ public static class SourceMapImporter
         if (source == null || target == null)
             return;
 
+        TryCopyComponentState(source, "refuelable", () =>
+        {
+            var sourceComp = source.TryGetComp<CompRefuelable>();
+            var targetComp = target.TryGetComp<CompRefuelable>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            SetPrivateField(targetComp, "fuel", sourceComp.Fuel);
+            SetPrivateField(targetComp, "configuredTargetFuelLevel",
+                GetPrivateField(sourceComp, "configuredTargetFuelLevel"));
+            targetComp.allowAutoRefuel = sourceComp.allowAutoRefuel;
+        });
+
+        TryCopyComponentState(source, "battery", () =>
+        {
+            var sourceComp = source.TryGetComp<CompPowerBattery>();
+            var targetComp = target.TryGetComp<CompPowerBattery>();
+            if (sourceComp != null && targetComp != null)
+                targetComp.SetStoredEnergyPct(sourceComp.StoredEnergyPct);
+        });
+
+        TryCopyComponentState(source, "power", () =>
+        {
+            var sourceComp = source.TryGetComp<CompPowerTrader>();
+            var targetComp = target.TryGetComp<CompPowerTrader>();
+            if (sourceComp != null && targetComp != null)
+                targetComp.PowerOn = sourceComp.PowerOn;
+        });
+
+        TryCopyComponentState(source, "flickable", () =>
+        {
+            var sourceComp = source.TryGetComp<CompFlickable>();
+            var targetComp = target.TryGetComp<CompFlickable>();
+            if (sourceComp == null || targetComp == null)
+                return;
+
+            targetComp.SwitchIsOn = sourceComp.SwitchIsOn;
+            SetPrivateField(targetComp, "wantSwitchOn",
+                GetPrivateField(sourceComp, "wantSwitchOn"));
+        });
+
+        TryCopyComponentState(source, "breakdown", () =>
+        {
+            var sourceComp = source.TryGetComp<CompBreakdownable>();
+            var targetComp = target.TryGetComp<CompBreakdownable>();
+            if (sourceComp?.BrokenDown == true && targetComp != null && !targetComp.BrokenDown)
+                targetComp.DoBreakdown();
+        });
+
+        TryCopyComponentState(source, "forbidden", () =>
+        {
+            var sourceComp = source.TryGetComp<CompForbiddable>();
+            var targetComp = target.TryGetComp<CompForbiddable>();
+            if (sourceComp != null && targetComp != null)
+                targetComp.Forbidden = sourceComp.Forbidden;
+        });
+    }
+
+    private static void TryCopyComponentState(Thing source, string componentName, Action copy)
+    {
         try
         {
-            var sourceRefuelable = source.TryGetComp<CompRefuelable>();
-            var targetRefuelable = target.TryGetComp<CompRefuelable>();
-            if (sourceRefuelable != null && targetRefuelable != null)
-            {
-                SetPrivateField(targetRefuelable, "fuel", sourceRefuelable.Fuel);
-                SetPrivateField(targetRefuelable, "configuredTargetFuelLevel",
-                    GetPrivateField(sourceRefuelable, "configuredTargetFuelLevel"));
-                targetRefuelable.allowAutoRefuel = sourceRefuelable.allowAutoRefuel;
-            }
-
-            var sourceBattery = source.TryGetComp<CompPowerBattery>();
-            var targetBattery = target.TryGetComp<CompPowerBattery>();
-            if (sourceBattery != null && targetBattery != null)
-                targetBattery.SetStoredEnergyPct(sourceBattery.StoredEnergyPct);
-
-            var sourcePower = source.TryGetComp<CompPowerTrader>();
-            var targetPower = target.TryGetComp<CompPowerTrader>();
-            if (sourcePower != null && targetPower != null)
-                targetPower.PowerOn = sourcePower.PowerOn;
-
-            var sourceFlickable = source.TryGetComp<CompFlickable>();
-            var targetFlickable = target.TryGetComp<CompFlickable>();
-            if (sourceFlickable != null && targetFlickable != null)
-            {
-                targetFlickable.SwitchIsOn = sourceFlickable.SwitchIsOn;
-                SetPrivateField(targetFlickable, "wantSwitchOn",
-                    GetPrivateField(sourceFlickable, "wantSwitchOn"));
-            }
-
-            var sourceBreakdown = source.TryGetComp<CompBreakdownable>();
-            var targetBreakdown = target.TryGetComp<CompBreakdownable>();
-            if (sourceBreakdown?.BrokenDown == true &&
-                targetBreakdown != null && !targetBreakdown.BrokenDown)
-                targetBreakdown.DoBreakdown();
-
-            var sourceForbiddable = source.TryGetComp<CompForbiddable>();
-            var targetForbiddable = target.TryGetComp<CompForbiddable>();
-            if (sourceForbiddable != null && targetForbiddable != null)
-                targetForbiddable.Forbidden = sourceForbiddable.Forbidden;
+            copy();
         }
         catch (Exception exception)
         {
-            Log.Warning($"[SaveMapImport] Could not copy all vanilla component state for {source}: {exception.Message}");
+            Log.Warning($"[SaveMapImport] Could not copy {componentName} state for {source}: {exception.Message}");
         }
+    }
+
+    private static FieldInfo FindPrivateField(Type type, string fieldName)
+    {
+        while (type != null)
+        {
+            var field = type.GetField(fieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (field != null)
+                return field;
+
+            type = type.BaseType;
+        }
+
+        return null;
     }
 
     private static object GetPrivateField(object instance, string fieldName)
     {
-        var field = instance.GetType().GetField(fieldName,
-            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (instance == null)
+            throw new ArgumentNullException(nameof(instance));
+
+        var field = FindPrivateField(instance.GetType(), fieldName);
         if (field == null)
             throw new MissingFieldException(instance.GetType().FullName, fieldName);
         return field.GetValue(instance);
@@ -536,8 +575,10 @@ public static class SourceMapImporter
 
     private static void SetPrivateField(object instance, string fieldName, object value)
     {
-        var field = instance.GetType().GetField(fieldName,
-            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (instance == null)
+            throw new ArgumentNullException(nameof(instance));
+
+        var field = FindPrivateField(instance.GetType(), fieldName);
         if (field == null)
             throw new MissingFieldException(instance.GetType().FullName, fieldName);
         field.SetValue(instance, value);
