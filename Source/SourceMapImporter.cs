@@ -22,6 +22,9 @@ public static class SourceMapImporter
             return false;
 
         Map source = null;
+        // Keep source faction instances alive until Scribe resolves references
+        // from the selected map (Pawn.Faction, guest host, etc.).
+        var sourceFactions = new List<Faction>();
         var enteredGame = false;
         var enteredMaps = false;
 
@@ -32,6 +35,25 @@ public static class SourceMapImporter
             if (!Scribe.EnterNode("game"))
                 throw new InvalidOperationException("Save has no game node.");
             enteredGame = true;
+
+            // The map node contains faction references by load ID, but the
+            // faction objects live under game/world/factionManager. Load those
+            // objects into the same Scribe cross-reference session first.
+            var factionListNode = Scribe.loader.curXmlParent["world"]?
+                ["factionManager"]?["allFactions"];
+            if (factionListNode != null)
+            {
+                foreach (XmlNode factionNode in factionListNode.ChildNodes)
+                {
+                    if (factionNode.NodeType != XmlNodeType.Element)
+                        continue;
+
+                    var sourceFaction = ScribeExtractor.SaveableFromNode<Faction>(
+                        factionNode, Array.Empty<object>());
+                    if (sourceFaction != null)
+                        sourceFactions.Add(sourceFaction);
+                }
+            }
 
             if (!Scribe.EnterNode("maps"))
                 throw new InvalidOperationException("Save has no maps node.");
@@ -60,6 +82,9 @@ public static class SourceMapImporter
             Scribe.ExitNode();
             enteredGame = false;
             Scribe.loader.FinalizeLoading();
+
+            if (sourceFactions.Count == 0)
+                Log.Warning("[SaveMapImport] No source factions were loaded; pawn faction references may be unavailable.");
 
             // A source MapInfo points to the source world's MapParent. The map
             // being generated belongs to the current world, so rebind its parent.
