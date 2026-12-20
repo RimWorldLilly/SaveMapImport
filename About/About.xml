@@ -1,25 +1,66 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <ModMetaData>
   <name>Save Map Import</name>
   <packageId>Lilly.SaveMapImport</packageId>
   <author>Lilly</author>
   <url>https://github.com/RimWorldLilly/SaveMapImport</url>
-  <supportedVersions>
-    <li>1.7</li>
-  </supportedVersions>
+  <supportedVersions><li>1.7</li></supportedVersions>
   <modDependencies>
-    <li>
-      <packageId>brrainz.harmony</packageId>
-      <displayName>Harmony</displayName>
-      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
-      <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
-    </li>
+    <li><packageId>brrainz.harmony</packageId><displayName>Harmony</displayName><steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl><downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl></li>
   </modDependencies>
-  <loadAfter>
-    <li>brrainz.harmony</li>
-  </loadAfter>
-  <description>새 정착지를 생성할 때 기존 RimWorld 세이브(.rws)의 지도를 선택해 가져옵니다.
+  <loadAfter><li>brrainz.harmony</li></loadAfter>
+  <modVersion IgnoreIfNoMatchingField="True">1.2.58</modVersion>
+  <description>새 정착지를 생성할 때 기존 RimWorld 세이브 파일(.rws)에서 지도를 선택해 새 정착지에 가져오는 RimWorld 1.7 모드입니다. 원본 지도의 크기와 선택한 지도 데이터를 가져오며, 항목별로 가져오기·기본 유지·제거 동작을 지정할 수 있습니다.
 
-지형·구조물·식물·동물·폰·아이템·구역 등 항목별로 가져오기, 기본 유지, 제거를 설정할 수 있고, 원본 지도 크기를 새 정착지에 적용합니다. 원본 세이브 파일은 읽기 전용으로 사용하며, 가져오기에 실패하면 기본 생성 지도를 유지합니다.</description>
-  <modVersion IgnoreIfNoMatchingField="True">1.2.57</modVersion>
+[사용 방법]
+• 새 정착지 위치 선택 화면에서 가져오기 창을 엽니다. 왼쪽에서 세이브 파일, 가운데에서 해당 세이브의 지도, 오른쪽에서 데이터별 가져오기 옵션을 선택합니다.
+• 지도 목록의 기본 선택은 PlayerColony 진영의 Settlement 지도입니다. 판별할 수 없으면 첫 번째 지도를 선택합니다.
+• 선택한 원본 지도 크기가 새 정착지 지도 크기로 적용됩니다.
+• 옵션은 선택 저장을 통해 게임 설정에 저장할 수 있습니다. 원본 .rws 파일은 읽기 전용으로 사용하며 수정하지 않습니다.
+
+[가져오기 대상]
+• 지형, 지붕, 구조물
+• 식물, 동물, Pawn, 메카노이드
+• 아이템, 시체, 오염물
+• 성장/저장 구역 및 홈·지붕·청소 등 기본 영역, 사용자 지정 허용 구역
+
+기본값은 지형·지붕·구조물·식물·동물·Pawn·메카노이드·아이템·구역/영역 가져오기, 시체와 오염물은 기본 지도 생성 결과 유지입니다. 항목별로 가져오기, 기본 유지, 제거를 선택할 수 있습니다. 중복 폰 제외는 항상 활성화되며 설정으로 끌 수 없습니다.
+
+[데이터 재구성]
+• 구조물은 원본 위치와 회전을 기준으로 RimWorld 배치 API로 새로 생성하고 현재 월드의 플레이어 진영으로 연결합니다.
+• Pawn은 원본 인스턴스를 그대로 복제하지 않고 PawnKindDef를 이용해 새로 생성합니다. 이름·나이·성별·외형·백스토리·특성·스킬·욕구·장비·의복·인벤토리 등 지원되는 기본 데이터를 복원합니다.
+• 동물 훈련 상태, 포로/노예 상태, 이념·유전자·건강 상태와 일부 컴포넌트 값도 지원 범위 안에서 복원합니다. 함께 가져온 Pawn 사이의 가족·배우자·연인·동물 유대는 새 Pawn 참조로 다시 연결할 수 있습니다.
+• 시체는 새 Pawn을 만든 뒤 게임의 사망 처리 경로로 Corpse를 생성하고 나이·부패 진행도를 복원합니다. 메카노이드의 에너지 및 휴면/활성 상태, 식물의 성장도, 오염물의 두께와 소멸 시간도 지원 범위에 따라 복원합니다.
+• 구역·영역은 셀과 기본 설정을 복원합니다. 저장 구역의 허용 품목·우선순위, 사용자 지정 허용 구역의 이름·색상 등 지원되는 항목을 포함합니다.
+
+[중요한 제한 및 주의]
+• 중복 폰은 원본 이름 기준으로 항상 제외되며 사용자가 해제할 수 없습니다.
+• 가져온 Pawn은 원본과 동일한 인스턴스가 아닙니다. 일부 모드 전용 HediffComp, Pawn tracker, 지도 컴포넌트, 모드별 구역 및 참조형 컨테이너는 완전히 복원되지 않을 수 있습니다.
+• 원본 월드의 진영·지도 참조는 로딩 중 해석에만 사용하고, 새 지도는 새 정착지의 MapParent에 연결합니다. 소속 진영을 안전하게 매핑할 수 없으면 임의로 플레이어 진영에 배정하지 않습니다.
+• 지형 제거는 맵 셀에 지면이 필요한 게임 구조상 빈 지면을 만드는 기능이 아닙니다. 원본 지형을 적용하지 않고 새 지도 생성기의 지형을 유지합니다.
+• 모드별 구역과 모든 지도 컴포넌트 복제, 수송기/특수 컨테이너 등 일부 참조형 데이터는 지원하지 않습니다. 세부 지원 범위와 미지원 목록은 README를 확인하세요.
+• 저장소의 현재 개발 기록에는 빌드 및 인게임 테스트 미실시가 명시되어 있습니다. 사용 전 세이브를 백업하고 테스트 환경에서 먼저 확인하세요.
+
+Harmony가 필요합니다.
+
+English
+Imports a selected map from an existing RimWorld .rws save when creating a new settlement in RimWorld 1.7. The imported map uses the source map size, and each supported data category can be imported, left at the newly generated default, or removed.
+
+[Workflow]
+Open the import window from the new-settlement tile selection screen. Choose a save on the left, a map in the center, and per-category options on the right. The default map is the PlayerColony Settlement when identifiable, otherwise the first map in the save. The source .rws file is read-only. Import options can be saved to game settings.
+
+[Data categories]
+Terrain, roofs, buildings, plants, animals, pawns, mechanoids, items, corpses, filth, growing/storage zones, standard areas, and supported allowed areas. By default, terrain, roofs, buildings, plants, animals, pawns, mechanoids, items, and zones/areas are imported; corpses and filth keep the newly generated map defaults. Duplicate-pawn exclusion is always enabled and cannot be switched off.
+
+[Reconstruction]
+Buildings are recreated through RimWorld's placement API at their source positions and rotations and assigned to the current world faction. Pawns are generated from PawnKindDefs rather than cloned as the same instances; supported name, age, gender, appearance, backstory, traits, skills, needs, equipment, apparel, inventory, animal training, prisoner state, ideology, genes, health, and selected component data are restored. Relationships between pawns imported together can be relinked to the new Pawn instances.
+
+Corpses are recreated through the game's death handling path. The importer also restores supported mechanoid energy/state, plant growth, filth state, zone cells, storage filters/priorities, and allowed-area metadata.
+
+[Limitations]
+Duplicate pawns are always excluded by source name. Imported pawns are newly generated instances; arbitrary mod-specific HediffComp, tracker, map-component, zone, and reference-container data cannot be guaranteed to survive. Faction references are mapped to the new world only when the mapping is unambiguous. The terrain Remove choice keeps the new map generator's terrain because every map cell requires valid terrain. Some special containers and transporter data, mod-specific zones, and full map-component state are not supported.
+
+The current repository development record states that build and in-game testing have not yet been performed. Back up saves and test on a copy before relying on an import. Harmony is required.
+
+More details &amp; source code: https://github.com/RimWorldLilly/SaveMapImport#readme</description>
 </ModMetaData>
