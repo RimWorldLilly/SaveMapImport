@@ -9,7 +9,7 @@
     <li><packageId>brrainz.harmony</packageId><displayName>Harmony</displayName><steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl><downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl></li>
   </modDependencies>
   <loadAfter><li>brrainz.harmony</li></loadAfter>
-  <modVersion IgnoreIfNoMatchingField="True">1.2.58</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.2.59</modVersion>
   <description>새 정착지를 생성할 때 기존 RimWorld 세이브 파일(.rws)에서 지도를 선택해 새 정착지에 가져오는 RimWorld 1.7 모드입니다. 원본 지도의 크기와 선택한 지도 데이터를 가져오며, 항목별로 가져오기·기본 유지·제거 동작을 지정할 수 있습니다.
 
 [사용 방법]
@@ -61,6 +61,16 @@ Corpses are recreated through the game's death handling path. The importer also 
 Duplicate pawns are always excluded by source name. Imported pawns are newly generated instances; arbitrary mod-specific HediffComp, tracker, map-component, zone, and reference-container data cannot be guaranteed to survive. Faction references are mapped to the new world only when the mapping is unambiguous. The terrain Remove choice keeps the new map generator's terrain because every map cell requires valid terrain. Some special containers and transporter data, mod-specific zones, and full map-component state are not supported.
 
 The current repository development record states that build and in-game testing have not yet been performed. Back up saves and test on a copy before relying on an import. Harmony is required.
+
+[저작권 및 라이선스]
+저작권자: Copyright (C) 2026 Lilly
+라이선스: GNU General Public License v3.0 only (GPL-3.0-only)
+라이선스 전문: https://github.com/RimWorldLilly/SaveMapImport/blob/main/LICENSE
+
+[Copyright &amp; License]
+Copyright holder: Copyright (C) 2026 Lilly
+License: GNU General Public License v3.0 only (GPL-3.0-only)
+Full license text: https://github.com/RimWorldLilly/SaveMapImport/blob/main/LICENSE
 
 More details &amp; source code: https://github.com/RimWorldLilly/SaveMapImport#readme</description>
 </ModMetaData>
