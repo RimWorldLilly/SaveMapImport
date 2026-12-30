@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <ModMetaData>
   <name>Save Map Import</name>
   <packageId>Lilly.SaveMapImport</packageId>
@@ -9,7 +9,7 @@
     <li><packageId>brrainz.harmony</packageId><displayName>Harmony</displayName><steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl><downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl></li>
   </modDependencies>
   <loadAfter><li>brrainz.harmony</li></loadAfter>
-  <modVersion IgnoreIfNoMatchingField="True">1.2.59</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.2.61</modVersion>
   <description>새 정착지를 생성할 때 기존 RimWorld 세이브 파일(.rws)에서 지도를 선택해 새 정착지에 가져오는 RimWorld 1.7 모드입니다. 원본 지도의 크기와 선택한 지도 데이터를 가져오며, 항목별로 가져오기·기본 유지·제거 동작을 지정할 수 있습니다.
 
 [사용 방법]
